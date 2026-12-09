@@ -1,0 +1,100 @@
+{
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "methodology": "Real stdio round trips; cold means a new Node process with OS file cache uncontrolled. No network. Resource timing includes JSON framing, transfer and parse. All streamed bytes checked against native Git.",
+  "baseline": {
+    "plugin": "baseline f6cf856847e7",
+    "bundle_bytes": {
+      "server": 689509,
+      "widget": 474985,
+      "combined": 1164494
+    },
+    "cold_initialize": {
+      "samples": 9,
+      "min_ms": 84.072,
+      "median_ms": 90.384,
+      "p95_ms": 137.826,
+      "max_ms": 137.826
+    },
+    "resource": {
+      "first_ms": 11.401,
+      "warm": {
+        "samples": 25,
+        "min_ms": 7.826,
+        "median_ms": 8.886,
+        "p95_ms": 20.969,
+        "max_ms": 27.421
+      },
+      "html_bytes": 556887,
+      "wire_bytes": 14382768
+    },
+    "stream": {
+      "roundtrip": {
+        "samples": 7,
+        "min_ms": 36.737,
+        "median_ms": 38.299,
+        "p95_ms": 106.983,
+        "max_ms": 106.983
+      },
+      "patch_bytes": 445021,
+      "chunks": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8
+      ]
+    }
+  },
+  "current": {
+    "plugin": "current worktree",
+    "bundle_bytes": {
+      "server": 413880,
+      "widget": 366342,
+      "combined": 780222
+    },
+    "cold_initialize": {
+      "samples": 9,
+      "min_ms": 76.128,
+      "median_ms": 86.261,
+      "p95_ms": 106.691,
+      "max_ms": 106.691
+    },
+    "resource": {
+      "first_ms": 21.148,
+      "warm": {
+        "samples": 25,
+        "min_ms": 6.077,
+        "median_ms": 25.619,
+        "p95_ms": 96.335,
+        "max_ms": 116.73
+      },
+      "html_bytes": 451101,
+      "wire_bytes": 11709118
+    },
+    "stream": {
+      "roundtrip": {
+        "samples": 7,
+        "min_ms": 37.322,
+        "median_ms": 40.203,
+        "p95_ms": 84.082,
+        "max_ms": 84.082
+      },
+      "patch_bytes": 445021,
+      "chunks": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8
+      ]
+    }
+  },
+  "candidateVersion": "1.2.0",
+  "measuredDate": "2026-12-09"
+}

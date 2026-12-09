@@ -4,7 +4,7 @@
 
 const $ = (selector, root = document) => root.querySelector(/^[A-Za-z][\w-]*$/.test(selector) ? '#' + selector : selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-const esc = value => String(value ?? '').replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[ch]));
+const esc = value => String(value ?? '').replace(/[&<>"\r]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\r': '&#13;'}[ch]));
 const pad = number => String(number).padStart(2, '0');
 const basename = value => String(value).replace(/\\/g, '/').split('/').pop();
 
@@ -60,14 +60,14 @@ const TABS = [
 const LANE = 9, NODE_Y = 21;
 const MAX_LANES_WIDE = 12, MAX_LANES_NARROW = 6;
 const EMPTY_FILTERS = {q: '', author: '', path: '', since: '', until: ''};
-const requestId = {list: 0, detail: 0, changes: 0, blame: 0, history: 0, expand: 0};
+const requestId = {project: 0, list: 0, detail: 0, changes: 0, blame: 0, history: 0, expand: 0, status: 0, stashes: 0, stats: 0};
 
 /* ---------- 状态 ---------- */
 const state = {
   tab: 'commits',
   view: 'root',               // root | diff
   page: 'list',               // 提交 tab：list | detail | history
-  refs: [],
+  refs: [], headSha: '',
   selected: '',
   // 提交列表
   commits: [], commitSkip: 0, moreCommits: false, commitsLoaded: false,
@@ -75,7 +75,7 @@ const state = {
   filters: {...EMPTY_FILTERS}, draft: {...EMPTY_FILTERS},
   // 提交详情
   detail: null, detailMessage: '', detailReturn: 'list',
-  compareHead: false, files: [], filesMessage: '', bodyExpanded: false, bodyOverflow: false,
+  compareHead: false, filesTarget: null, files: [], filesMessage: '', bodyExpanded: false, bodyOverflow: false,
   // 文件历史
   history: {path: '', rev: '', revSubject: '', returnCommit: '', returnFrom: 'list', items: [], skip: 0, more: false, message: ''},
   // 差异页
@@ -90,7 +90,7 @@ const state = {
   // 统计
   stats: null, statsMessage: '', statsLoaded: false,
   // 结果块与长任务
-  result: null, task: null,
+  result: null, task: null, choosing: false,
   renderedKey: '', renderedPanel: ''
 };
 let choices = [], projectRoot = '';
@@ -118,34 +118,74 @@ function pathsOf(items) {
 
 /* ---------- 拓扑轨道 ---------- */
 function layoutGraph(commits) {
-  const rows = [];
-  let lanes = [];
-  for (const c of commits) {
-    const inLanes = lanes.slice();
-    let idx = inLanes.indexOf(c.id);
-    const merges = [];
-    if (idx >= 0) {
-      inLanes.forEach((id, i) => { if (id === c.id && i !== idx) merges.push(i); });
-    } else {
-      idx = inLanes.indexOf(null);
-      if (idx < 0) idx = inLanes.length;
+  // The common single chain needs no lane allocator or index.
+  if (commits.every((commit, i) => commit.parents.length <= 1 && (!i || commits[i - 1].parents[0] === commit.id))) {
+    return commits.map((commit, i) => ({commit, idx: 0, inLanes: i ? [commit.id] : [],
+      outLanes: [commit.parents[0] || null], laneCount: 1, merges: [], branches: []}));
+  }
+  const rows = [], slots = [], free = [], positions = new Map();
+  // A min-heap retains the original "first empty lane" rule without scanning
+  // every lane. Occupied entries are discarded lazily when they reach the top.
+  function release(index) {
+    let child = free.length;
+    free.push(index);
+    while (child) {
+      const parent = (child - 1) >> 1;
+      if (free[parent] <= index) break;
+      free[child] = free[parent];
+      child = parent;
     }
-    const out = inLanes.slice();
-    while (out.length <= idx) out.push(null);
-    for (const i of merges) out[i] = null;
-    out[idx] = null;
+    free[child] = index;
+  }
+  function vacant() {
+    while (free.length && slots[free[0]] !== null) {
+      const last = free.pop();
+      if (!free.length) break;
+      let parent = 0;
+      while (parent * 2 + 1 < free.length) {
+        let child = parent * 2 + 1;
+        if (child + 1 < free.length && free[child + 1] < free[child]) ++child;
+        if (free[child] >= last) break;
+        free[parent] = free[child];
+        parent = child;
+      }
+      free[parent] = last;
+    }
+    return free.length ? free[0] : slots.length;
+  }
+  function first(id) {
+    const set = positions.get(id);
+    return set ? Math.min(...set) : -1;
+  }
+  function put(index, id) {
+    const previous = slots[index];
+    if (previous === id) return;
+    const old = positions.get(previous);
+    if (old) { old.delete(index); if (!old.size) positions.delete(previous); }
+    slots[index] = id;
+    if (id === null) release(index);
+    else {
+      if (!positions.has(id)) positions.set(id, new Set());
+      positions.get(id).add(index);
+    }
+  }
+  for (const commit of commits) {
+    const inLanes = slots.slice(0, MAX_LANES_WIDE);
+    const incoming = first(commit.id);
+    const idx = incoming < 0 ? vacant() : incoming;
+    const merges = [...(positions.get(commit.id) || [])].filter(i => i !== idx).sort((a, b) => a - b);
+    // Resolve parent lanes against the incoming state, before any mutation.
+    const parents = commit.parents.map(first);
+    for (const index of merges) put(index, null);
+    put(idx, null);
     const branches = [];
-    c.parents.forEach((p, k) => {
-      const j = inLanes.indexOf(p);
-      if (j >= 0 && j !== idx) { merges.push(j); return; }
-      if (k === 0) { out[idx] = p; return; }
-      let free = out.indexOf(null);
-      if (free < 0) { free = out.length; out.push(null); }
-      out[free] = p;
-      branches.push(free);
+    commit.parents.forEach((id, k) => {
+      const lane = parents[k];
+      if (lane >= 0 && lane !== idx) { merges.push(lane); return; }
+      if (k === 0) put(idx, id);
+      else { const next = vacant(); put(next, id); branches.push(next); }
     });
-    rows.push({commit: c, idx, inLanes, outLanes: out.slice(), merges, branches});
-    lanes = out.slice();
+    rows.push({commit, idx, inLanes, outLanes: slots.slice(0, MAX_LANES_WIDE), laneCount: slots.length, merges, branches});
   }
   return rows;
 }
@@ -184,11 +224,11 @@ function railMarkup(row, shown, hidden) {
 
 function commitRowsHTML(items) {
   const rows = layoutGraph(items);
-  const total = rows.reduce((max, row) => Math.max(max, row.inLanes.length, row.outLanes.length, row.idx + 1), 0);
+  const total = rows.reduce((max, row) => Math.max(max, row.laneCount), 0);
   const shown = Math.max(1, Math.min(total, lanes()));
   return rows.map(row => {
     const c = row.commit;
-    const hidden = Math.max(0, Math.max(row.inLanes.length, row.outLanes.length, row.idx + 1) - shown);
+    const hidden = Math.max(0, row.laneCount - shown);
     const chips = (c.refs || []).map(ref =>
       `<span class="chip${ref.current ? ' current' : ''}${ref.kind === 'tag' ? ' tag' : ''}">${ref.current ? '当前 · ' : ''}${esc(ref.name)}</span>`).join('');
     const stat = c.stat ? statHTML(c.stat.added, c.stat.deleted) : '';
@@ -215,6 +255,7 @@ function renderProjects() {
   $('projects').replaceChildren(projectMessage, ...choices.map(choice => {
     const item = node('button', 'choice', '');
     item.setAttribute('role', 'option');
+    item.disabled = state.choosing;
     item.setAttribute('aria-selected', String(samePath(choice.path, projectRoot)));
     item.append(node('strong', '', choice.name), node('span', 'path', choice.path));
     item.onclick = () => choose(choice.index);
@@ -228,6 +269,7 @@ function toggleProjects(open) {
 }
 function applyProject(project) {
   state.refs = project.refs || [];
+  state.headSha = project.sha || state.refs.find(ref => ref.current)?.sha || '';
   choices = project.choices || [];
   projectRoot = project.root || '';
   $('project').textContent = project.name || '选择项目';
@@ -390,7 +432,7 @@ function workspaceGroupHTML(title, items, kind) {
     return `<div class="file-row"><button class="file-main" data-act="ws-diff" ${attrs}>` +
       badgeHTML(file.status || 'A') + `<span class="file">${filePath(file)}</span></button>` +
       `<span class="row-actions"><button class="btn link" data-act="ws-diff" ${attrs}>查看差异</button>` +
-      rowActions.replace(/%P/g, () => esc(file.path)).replace(/%S/g, () => kind) + `</span></div>`;
+      rowActions.replace(/%[PS]/g, token => token === '%P' ? esc(file.path) : kind) + `</span></div>`;
   }).join('');
   const extra = kind === 'unstaged'
     ? ` · <button class="btn link" data-act="ws-discard-all">丢弃全部未提交更改</button>` : '';
@@ -536,10 +578,17 @@ function scrollKey() {
 function focusSig() {
   const active = document.activeElement;
   if (!active || active === document.body || !active.closest('.panel')) return null;
-  if (active.id) return '#' + active.id;
-  const parts = Object.entries(active.dataset).map(([key, value]) => `[data-${key}="${String(value).replace(/["\\]/g, '\\$&')}"]`);
-  return parts.length ? parts.join('') : null;
+  return active.id ? {id: active.id} : {data: {...active.dataset}};
 }
+function focusNode(signature, root = document) {
+  if (signature.id) {
+    const element = document.getElementById(signature.id);
+    return root.contains(element) ? element : null;
+  }
+  const entries = Object.entries(signature.data || {});
+  return entries.length ? $$('[data-act]', root).find(element => entries.every(([key, value]) => element.dataset[key] === value)) : null;
+}
+
 function renderPanel(resetScroll, force) {
   if (state.view === 'diff' && state.diffRendered && !force) return;
   const panel = $('panel-' + state.tab);
@@ -556,10 +605,15 @@ function renderPanel(resetScroll, force) {
   if (state.view === 'diff') syncDiffMode();
   const next = $('.scroll', panel);
   if (next) next.scrollTop = resetScroll ? 0 : (scrollMemory.get(state.renderedKey) || 0);
-  if (sig) panel.querySelector(sig)?.focus({preventScroll: true});
+  if (sig) focusNode(sig, panel)?.focus({preventScroll: true});
   if (state.page === 'detail' && state.view === 'root' && state.tab === 'commits') measureBody();
 }
 const scrollMemory = new Map();
+
+// A background read can refresh its cache without rebuilding an unrelated view.
+function renderSection(tab, page) {
+  if (state.tab === tab && state.view === 'root' && (!page || state.page === page)) renderPanel(false);
+}
 
 function measureBody() {
   const body = $('#commitBody'), toggle = $('#bodyToggle');
@@ -590,7 +644,7 @@ async function loadCommits(reset) {
     state.moreCommits = false;
     state.commitsLoaded = false;
     state.listMessage = '正在读取提交…';
-    renderPanel(false);
+    renderSection('commits', 'list');
   }
   try {
     const page = await read('commits', {skip: state.commitSkip, filter: activeFilter()});
@@ -606,50 +660,30 @@ async function loadCommits(reset) {
     state.moreCommits = false;
     state.listMessage = error.message;
   }
-  renderPanel(false);
+  renderSection('commits', 'list');
 }
 
-async function loadStatus() {
-  state.status = null;
-  state.statusMessage = '';
-  state.statusLoaded = false;
-  renderPanel(false);
+async function loadSection(tab, key, initial, params) {
+  const ticket = ++requestId[key];
+  state[key] = initial;
+  state[key + 'Message'] = '';
+  state[key + 'Loaded'] = false;
+  renderSection(tab);
   try {
-    state.status = await read('status');
+    const value = await read(key, params);
+    if (ticket !== requestId[key]) return;
+    state[key] = value;
   } catch (error) {
-    state.statusMessage = error.message;
+    if (ticket !== requestId[key]) return;
+    state[key + 'Message'] = error.message;
   }
-  state.statusLoaded = true;
-  renderPanel(false);
+  state[key + 'Loaded'] = true;
+  renderSection(tab);
 }
 
-async function loadStashes() {
-  state.stashes = [];
-  state.stashesMessage = '';
-  state.stashesLoaded = false;
-  renderPanel(false);
-  try {
-    state.stashes = await read('stashes');
-  } catch (error) {
-    state.stashesMessage = error.message;
-  }
-  state.stashesLoaded = true;
-  renderPanel(false);
-}
-
-async function loadStats() {
-  state.stats = null;
-  state.statsMessage = '';
-  state.statsLoaded = false;
-  renderPanel(false);
-  try {
-    state.stats = await read('stats', {ref: ''});
-  } catch (error) {
-    state.statsMessage = error.message;
-  }
-  state.statsLoaded = true;
-  renderPanel(false);
-}
+const loadStatus = () => loadSection('workspace', 'status', null);
+const loadStashes = () => loadSection('stash', 'stashes', []);
+const loadStats = () => loadSection('stats', 'stats', null, {ref: ''});
 
 function ensureTabData(id) {
   if (id === 'commits' && !state.commitsLoaded) loadCommits(true);
@@ -665,6 +699,7 @@ async function openCommit(id, from) {
   state.detail = null;
   state.detailMessage = '正在读取提交…';
   state.compareHead = false;
+  state.filesTarget = null;
   state.files = [];
   state.filesMessage = '正在读取文件…';
   state.bodyExpanded = false;
@@ -676,16 +711,18 @@ async function openCommit(id, from) {
     if (ticket !== requestId.detail) return;
     state.detail = detail;
     state.detailMessage = '';
-    const files = await read('files', {target: {kind: 'commit', id: detail.id, parent: 0}});
+    const target = {kind: 'commit', id: detail.id, parent: 0};
+    const files = await read('files', {target});
     if (ticket !== requestId.detail) return;
     state.files = files;
+    state.filesTarget = target;
     state.filesMessage = files.length ? '' : '这次对比没有文件变更';
   } catch (error) {
     if (ticket !== requestId.detail) return;
     if (state.detail) state.filesMessage = error.message;
     else state.detailMessage = error.message;
   }
-  renderPanel(false);
+  renderSection('commits', 'detail');
 }
 
 async function toggleCompareHead() {
@@ -694,20 +731,21 @@ async function toggleCompareHead() {
   state.compareHead = !state.compareHead;
   state.files = [];
   state.filesMessage = '正在读取文件…';
-  renderPanel(false);
+  renderSection('commits', 'detail');
   const ticket = ++requestId.detail;
   const target = state.compareHead
-    ? {kind: 'range', a: detail.id, b: 'HEAD', three: false}
+    ? {kind: 'range', a: detail.id, b: state.headSha || 'HEAD', three: false}
     : {kind: 'commit', id: detail.id, parent: 0};
   try {
     const files = await read('files', {target});
     if (ticket !== requestId.detail) return;
     state.files = files;
+    state.filesTarget = target;
     state.filesMessage = files.length ? '' : '这次对比没有文件变更';
   } catch (error) {
     if (ticket === requestId.detail) state.filesMessage = error.message;
   }
-  renderPanel(false);
+  renderSection('commits', 'detail');
 }
 
 async function loadHistory(reset) {
@@ -718,7 +756,7 @@ async function loadHistory(reset) {
     h.skip = 0;
     h.more = false;
     h.message = '正在读取提交…';
-    renderPanel(false);
+    renderSection('commits', 'history');
   }
   try {
     const page = await read('file-history', {path: h.path, ref: '', skip: h.skip});
@@ -730,18 +768,19 @@ async function loadHistory(reset) {
   } catch (error) {
     if (ticket === requestId.history) h.message = error.message;
   }
-  renderPanel(false);
+  renderSection('commits', 'history');
 }
 
 async function toggleExpand(key, target, label) {
+  const tab = state.tab;
   if (state.expanded[key]) {
     delete state.expanded[key];
-    renderPanel(false);
+    renderSection(tab);
     return;
   }
   const entry = {target, label: label || '', files: null, message: '正在读取文件…', token: ++requestId.expand};
   state.expanded[key] = entry;
-  renderPanel(false);
+  renderSection(tab);
   try {
     const files = await read('files', {target});
     if (state.expanded[key] !== entry) return;
@@ -752,7 +791,7 @@ async function toggleExpand(key, target, label) {
     entry.files = [];
     entry.message = error.message;
   }
-  renderPanel(false);
+  renderSection(tab);
 }
 
 /* ---------- 差异页：patch 流式读取与 blame ---------- */
@@ -1043,6 +1082,7 @@ function failureDetail(result) {
 }
 
 async function run(cfg) {
+  const project = requestId.project;
   const controller = new AbortController();
   const action = cfg.steps[0][0];
   if (cfg.network) {
@@ -1055,6 +1095,7 @@ async function run(cfg) {
   try {
     for (const [name, params] of cfg.steps) results.push(await write(name, params, {signal: controller.signal}));
   } catch (issue) { error = issue; }
+  if (project !== requestId.project) return;
   state.task = null;
   if (error) {
     state.result = error.name === 'AbortError'
@@ -1079,7 +1120,7 @@ async function run(cfg) {
   if (refresh.includes('commits')) jobs.push(loadCommits(true));
   if (state.tab === 'stats') jobs.push(loadStats());
   await Promise.all(jobs);
-  renderAll(false);
+  if (project === requestId.project) renderAll(false);
 }
 
 function confirm(kind, arg, trigger) {
@@ -1130,16 +1171,14 @@ function openFileDiff(index, mode) {
     key: 'detail:' + detail.id + ':' + index,
     title: file.before ? `${file.before} → ${file.path}` : file.path,
     meta: `<span class="hash">${esc(detail.id.slice(0, 7))}</span> · ${esc(detail.subject || '（无提交说明）')}`,
-    target: state.compareHead
-      ? {kind: 'range', a: detail.id, b: 'HEAD', three: false}
-      : {kind: 'commit', id: detail.id, parent: 0},
+    target: state.filesTarget || {kind: 'commit', id: detail.id, parent: 0},
     index,
     path: file.path,
     rev: detail.id,
     canBlame: true,
     mode,
     backTo: 'detail',
-    backSelector: `[data-act="file"][data-idx="${index}"]`
+    backFocus: {data: {act: 'file', idx: String(index)}}
   });
 }
 
@@ -1155,7 +1194,7 @@ function openWorktreeDiff(stage, path) {
     rev: '',
     canBlame: false,
     backTo: 'root',
-    backSelector: `[data-act="ws-diff"][data-stage="${stage}"][data-path="${String(path).replace(/["\\]/g, '\\$&')}"]`
+    backFocus: {data: {act: 'ws-diff', stage, path}}
   });
 }
 
@@ -1173,7 +1212,7 @@ function openExpandedDiff(key, index) {
     rev: '',
     canBlame: false,
     backTo: 'root',
-    backSelector: `[data-act="exp-file"][data-key="${String(key).replace(/["\\]/g, '\\$&')}"][data-idx="${index}"]`
+    backFocus: {data: {act: 'exp-file', key, idx: String(index)}}
   });
 }
 
@@ -1184,10 +1223,7 @@ function closeDiff() {
   state.diff = null;
   state.diffRendered = false;
   renderPanel(false, true);
-  if (back?.backSelector) {
-    const panel = $('panel-' + state.tab);
-    (panel.querySelector(back.backSelector) || document.querySelector(back.backSelector))?.focus({preventScroll: true});
-  }
+  if (back?.backFocus) focusNode(back.backFocus, $('panel-' + state.tab))?.focus({preventScroll: true});
 }
 
 function discardAllPlan() {
@@ -1307,7 +1343,7 @@ function handle(act, el) {
     case 'br-compare': {
       const key = 'br:' + ref;
       const found = state.refs.find(item => item.name === ref);
-      toggleExpand(key, {kind: 'range', a: 'HEAD', b: ref, three: true}, found ? found.short : ref);
+      toggleExpand(key, {kind: 'range', a: state.headSha || 'HEAD', b: found?.sha || ref, three: true}, found ? found.short : ref);
       break;
     }
     case 'br-merge': {
@@ -1322,7 +1358,8 @@ function handle(act, el) {
     case 'exp-file': openExpandedDiff(el.dataset.key, Number(idx)); break;
     case 'stash-view': {
       const key = 'stash:' + ref;
-      toggleExpand(key, {kind: 'stash', ref}, ref);
+      const item = state.stashes.find(item => item.ref === ref);
+      toggleExpand(key, {kind: 'stash', ref: item?.sha || ref}, ref);
       break;
     }
     case 'stash-pop': confirm('stash-pop', ref, el); break;
@@ -1381,11 +1418,14 @@ matchMedia('(min-width:900px)').addEventListener('change', () => renderPanel(fal
 
 /* ---------- 启动 ---------- */
 function resetData() {
+  // A project switch invalidates every pending read, including cache-only reads.
+  for (const key of Object.keys(requestId)) ++requestId[key];
   stopDiffReads();
+  state.headSha = '';
   state.commits = []; state.commitSkip = 0; state.moreCommits = false; state.commitsLoaded = false;
   state.listMessage = ''; state.filtered = false;
   state.filters = {...EMPTY_FILTERS}; state.draft = {...EMPTY_FILTERS};
-  state.detail = null; state.detailMessage = ''; state.files = []; state.filesMessage = '';
+  state.detail = null; state.detailMessage = ''; state.files = []; state.filesTarget = null; state.filesMessage = '';
   state.compareHead = false; state.bodyExpanded = false; state.selected = '';
   state.history = {path: '', rev: '', revSubject: '', returnCommit: '', returnFrom: 'list', items: [], skip: 0, more: false, message: ''};
   state.status = null; state.statusMessage = ''; state.statusLoaded = false; state.commitMessage = '';
@@ -1398,13 +1438,16 @@ function resetData() {
   state.tab = 'commits';
   scrollMemory.clear();
   state.renderedKey = '';
+  renderAll(true);
 }
 
 async function boot() {
+  const project = requestId.project;
   syncTabs();
   try {
     await loadStatus();
   } catch { /* 状态读取失败时仍进入提交视图 */ }
+  if (project !== requestId.project) return;
   const s = state.status;
   const dirty = !!s && (s.staged.length + s.unstaged.length + s.untracked.length + (s.conflicts || []).length) > 0;
   state.tab = dirty ? 'workspace' : 'commits';
@@ -1418,7 +1461,11 @@ async function boot() {
 }
 
 async function choose(index) {
+  // Choosing changes the service session; only one owner may submit at a time.
+  if (state.choosing) return;
+  state.choosing = true;
   projectMessage.textContent = '正在打开项目…';
+  renderProjects();
   try {
     const project = await read('choose', {index});
     projectMessage.textContent = '';
@@ -1428,6 +1475,9 @@ async function choose(index) {
     await boot();
   } catch (error) {
     projectMessage.textContent = error.message;
+  } finally {
+    state.choosing = false;
+    renderProjects();
   }
 }
 

@@ -15,6 +15,13 @@ const UNTRACKED_LIMIT = 256 * 1024;
 const STATUS_LIMIT = 5000;
 const PAGE = 50;
 const LOG_FORMAT = '%H%x00%P%x00%an%x00%aI%x00%s%x00%D';
+const isOid = value => /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value);
+function remember(map, key, value, limit = 32) {
+  map.delete(key);
+  map.set(key, value);
+  if (map.size > limit) map.delete(map.keys().next().value);
+  return value;
+}
 
 function fail(message, extra = {}) {
   return Object.assign(new Error(message), extra);
@@ -35,7 +42,7 @@ function safeName(value) {
 
 function safePath(value) {
   if (typeof value !== 'string' || !value || value.length > 4096 || value.includes('\0')) throw fail('路径无效');
-  const normalized = value.replace(/\\/g, '/');
+  const normalized = process.platform === 'win32' ? value.replace(/\\/g, '/') : value;
   if (normalized.startsWith('/') || /^[A-Za-z]:/.test(normalized) || normalized.split('/').includes('..')) throw fail('路径无效');
   return value;
 }
@@ -92,52 +99,44 @@ function run(directory, args, input = '', options = {}) {
   return git;
 }
 
-async function read(directory, args, input, options = {}) {
-  const child = run(directory, args, input, options);
-  const parts = [];
-  let bytes = 0, error = '', timedOut = false;
+async function collect(directory, args, input, options = {}) {
+  if (options.signal?.aborted) throw fail('操作已取消', {name: 'AbortError'});
+  const started = Date.now(), child = run(directory, args, input, options);
+  const out = [], err = [], limit = options.write ? TEXT_LIMIT : MAX_BYTES;
+  let outBytes = 0, errBytes = 0, timedOut = false, overflow = false;
   const stop = () => killTree(child);
-  const timer = setTimeout(() => { timedOut = true; stop(); }, options.timeoutMs ?? READ_TIMEOUT);
+  const timer = setTimeout(() => { timedOut = true; stop(); },
+    options.timeoutMs ?? (options.write ? WRITE_TIMEOUT : READ_TIMEOUT));
   options.signal?.addEventListener('abort', stop, {once: true});
-  child.on('error', issue => { error += issue.message; });
+  child.on('error', issue => err.push(Buffer.from(issue.message)));
   child.stdout.on('data', chunk => {
-    bytes += chunk.length;
-    if (bytes > MAX_BYTES) stop(); else parts.push(chunk);
+    if (outBytes < limit) out.push(chunk.subarray(0, limit - outBytes));
+    outBytes += chunk.length;
+    if (!options.write && outBytes > limit) { overflow = true; stop(); }
   });
-  child.stderr.on('data', chunk => { if (error.length < TEXT_LIMIT) error += chunk; });
-  // close also follows a spawn error; waiting for it avoids leaking the timer.
+  child.stderr.on('data', chunk => {
+    if (errBytes < TEXT_LIMIT) err.push(chunk.subarray(0, TEXT_LIMIT - errBytes));
+    errBytes += chunk.length;
+  });
+  // close follows spawn errors too, so missing Git cannot leak the timer.
   const code = await new Promise(resolve => child.once('close', resolve));
   clearTimeout(timer);
   options.signal?.removeEventListener('abort', stop);
-  const stderr = error.trim();
-  if (timedOut) throw fail('Git 命令超时', {stderr, code, timedOut: true});
-  if (code !== 0) throw fail(stderr || 'Git 无法读取该对象', {stderr, code});
-  return Buffer.concat(parts).toString('utf8');
+  const suffix = '\n…（输出过长，已截断）';
+  return {code, timedOut, overflow, durationMs: Date.now() - started,
+    stdout: Buffer.concat(out).toString('utf8') + (outBytes > limit ? suffix : ''),
+    stderr: Buffer.concat(err).toString('utf8') + (errBytes > TEXT_LIMIT ? suffix : '')};
 }
 
-async function execute(directory, args, input, options = {}) {
-  const started = Date.now();
-  if (options.signal?.aborted) throw fail('操作已取消', {name: 'AbortError'});
-  const child = run(directory, args, input, {...options, write: true});
-  const out = [], err = [];
-  let outBytes = 0, errBytes = 0, timedOut = false;
-  const stop = () => killTree(child);
-  const timer = setTimeout(() => { timedOut = true; stop(); }, options.timeoutMs ?? WRITE_TIMEOUT);
-  options.signal?.addEventListener('abort', stop, {once: true});
-  child.on('error', issue => { err.push(Buffer.from(issue.message)); });
-  child.stdout.on('data', chunk => { outBytes += chunk.length; if (outBytes <= TEXT_LIMIT) out.push(chunk); });
-  child.stderr.on('data', chunk => { errBytes += chunk.length; if (errBytes <= TEXT_LIMIT) err.push(chunk); });
-  // close also follows a spawn error; waiting for it avoids leaking the timer.
-  const code = await new Promise(resolve => child.once('close', resolve));
-  clearTimeout(timer);
-  options.signal?.removeEventListener('abort', stop);
-  const clip = text => text.length > TEXT_LIMIT ? text.slice(0, TEXT_LIMIT) + '\n…（输出过长，已截断）' : text;
-  return {
-    code, timedOut, durationMs: Date.now() - started,
-    stdout: clip(Buffer.concat(out).toString('utf8')),
-    stderr: clip(Buffer.concat(err).toString('utf8'))
-  };
+async function read(directory, args, input, options) {
+  const result = await collect(directory, args, input, options);
+  if (result.timedOut) throw fail('Git 命令超时', result);
+  if (result.overflow) throw fail('Git 输出超过限制', result);
+  if (result.code !== 0) throw fail(result.stderr.trim() || 'Git 无法读取该对象', result);
+  return result.stdout;
 }
+
+const execute = (directory, args, input, options = {}) => collect(directory, args, input, {...options, write: true});
 
 function textChild(text) {
   const child = new EventEmitter();
@@ -150,33 +149,33 @@ function textChild(text) {
   return child;
 }
 
-function parseNameStatus(raw) {
-  const parts = raw.split('\0'), items = [];
-  for (let i = 0; parts[i];) {
-    const status = parts[i++], name = parts[i++];
-    items.push(status[0] === 'R' || status[0] === 'C'
-      ? {status: status[0], before: name, path: parts[i++]}
-      : {status, path: name});
-  }
-  return items;
+function numstat(part) {
+  return part.replace(/^\n/, '').match(/^(\d+|-)\t(\d+|-)\t([\s\S]*)$/);
 }
 
-function parseNumstat(raw) {
-  const parts = raw.split('\0'), map = new Map();
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i];
-    if (!part.includes('\t')) continue;
-    const [added, deleted, tail] = part.split('\t');
-    let file = tail;
-    if (!file) { file = parts[i + 2]; i += 2; }
-    if (file) map.set(file, {added: toCount(added), deleted: toCount(deleted)});
+function parseChanges(raw) {
+  const parts = raw.split('\0'), items = [], stats = new Map();
+  for (let i = 0; i < parts.length;) {
+    const part = parts[i++];
+    if (part.startsWith(':')) {
+      const status = part.slice(part.lastIndexOf(' ') + 1), name = parts[i++];
+      items.push(/^[RC]/.test(status)
+        ? {status: status[0], before: name, path: parts[i++]}
+        : {status, path: name});
+    } else {
+      const row = numstat(part);
+      if (!row) continue;
+      const file = row[3] || parts[i + 1];
+      if (!row[3]) i += 2;
+      stats.set(file, {added: toCount(row[1]), deleted: toCount(row[2])});
+    }
   }
-  return map;
+  return items.map(item => Object.assign(item, stats.get(item.path)));
 }
 
 function parseDecorations(text, refs) {
   if (!text) return [];
-  const byName = new Map(refs.map(ref => [ref.short, ref]));
+  const byName = refs instanceof Map ? refs : new Map(refs.map(ref => [ref.short, ref]));
   return text.split(', ').map(part => part.trim()).filter(Boolean).map(part => {
     if (part === 'HEAD') return {name: 'HEAD', kind: 'head', current: true};
     if (part.startsWith('HEAD -> ')) return {name: part.slice(8), kind: 'head', current: true};
@@ -187,11 +186,21 @@ function parseDecorations(text, refs) {
 }
 
 function parseLog(raw, refs) {
-  const fields = raw.split('\0'), items = [];
-  for (let i = 0; i + 5 < fields.length; i += 6) {
+  const fields = raw.split('\0'), items = [], byName = new Map(refs.map(ref => [ref.short, ref]));
+  for (let i = 0; i + 5 < fields.length;) {
     const [id, parentLine, author, date, subject, decorate] = fields.slice(i, i + 6);
-    const parents = parentLine.split(' ').filter(Boolean);
-    items.push({id, parents, author, date, subject, refs: parseDecorations(decorate, refs)});
+    i += 6;
+    const item = {id, parents: parentLine.split(' ').filter(Boolean), author, date, subject,
+      refs: parseDecorations(decorate, byName)};
+    while (i < fields.length && !isOid(fields[i])) {
+      const row = numstat(fields[i++]);
+      if (!row) continue;
+      item.stat ||= {added: 0, deleted: 0};
+      item.stat.added += toCount(row[1]);
+      item.stat.deleted += toCount(row[2]);
+      if (!row[3]) i += 2;
+    }
+    items.push(item);
   }
   return items;
 }
@@ -210,74 +219,84 @@ function splitFields(entry, count) {
 
 export async function repository(directory) {
   const root = (await read(directory, ['rev-parse', '--show-toplevel'])).trimEnd();
-  const known = new Map();
+  const known = new Map(), immutableFiles = new Map(), listings = new Map(), historyPages = new Map();
+  const referenceKeys = new WeakMap();
   const diffOptions = ['-r', '-M', '--no-ext-diff', '--no-textconv'];
-  let cache = null, lastFiles = null;
+  let pendingRefs = null;
 
   async function refs() {
-    if (cache) return cache;
-    const sha = (await read(root, ['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => '')).trim();
-    const format = '%(refname)%00%(objectname)%00%(symref)%00%(upstream:short)%00' +
-      (sha ? '%(ahead-behind:HEAD)%00' : '') + '%(*objectname)%00%(creatordate:short)';
-    const rows = await read(root, ['for-each-ref', '--format=' + format, 'refs/heads', 'refs/remotes', 'refs/tags']);
-    const head = (await read(root, ['symbolic-ref', '-q', 'HEAD']).catch(() => '')).trim();
-    const list = [];
-    for (const row of rows.split('\n').filter(Boolean)) {
-      const parts = row.split('\0');
-      const [name, object, symbolic, upstream] = parts;
-      if (symbolic) continue;
-      const aheadBehind = sha ? parts[4] : '';
-      const peeled = parts[sha ? 5 : 4];
-      const date = parts[sha ? 6 : 5] || '';
-      const [ahead, behind] = sha && aheadBehind ? aheadBehind.split(' ').map(Number) : [null, null];
-      const kind = name.startsWith('refs/heads/') ? 'head' : name.startsWith('refs/tags/') ? 'tag' : 'remote';
-      list.push({
-        name, kind, short: name.replace(/^refs\/(heads|remotes|tags)\//, ''),
-        sha: peeled || object, upstream: upstream || '', current: name === head, date,
-        ahead: Number.isFinite(ahead) ? ahead : null, behind: Number.isFinite(behind) ? behind : null
-      });
+    // Coalesce only in-flight reads. External Git changes are visible on the next
+    // call; no timer or permanent snapshot can hide a changed branch.
+    if (!pendingRefs) {
+      const request = (async () => {
+        const fields = '%(HEAD)%00%(refname)%00%(objectname)%00%(symref)%00%(upstream:short)%00';
+        const suffix = '%00%(*objectname)%00%(creatordate:short)';
+        let sha = '', head = '', rows;
+        try {
+          rows = await read(root, ['for-each-ref', '--format=' + fields + '%(ahead-behind:HEAD)' + suffix,
+            'refs/heads', 'refs/remotes', 'refs/tags']);
+        } catch (error) {
+          sha = (await read(root, ['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => '')).trim();
+          if (sha) throw error;
+          rows = await read(root, ['for-each-ref', '--format=' + fields + suffix,
+            'refs/heads', 'refs/remotes', 'refs/tags']);
+        }
+        const list = [], decorations = new Map();
+        for (const row of rows.split('\n').filter(Boolean)) {
+          const [current, name, object, symbolic, upstream, aheadBehind, peeled, date] = row.split('\0');
+          const objectId = peeled || object, short = name.replace(/^refs\/(heads|remotes|tags)\//, '');
+          const kind = name.startsWith('refs/heads/') ? 'head' : name.startsWith('refs/tags/') ? 'tag' : 'remote';
+          const labels = decorations.get(objectId) || [];
+          const label = {name: short, kind, current: current === '*'};
+          if (label.current) labels.unshift(label); else labels.push(label);
+          decorations.set(objectId, labels);
+          if (symbolic) continue;
+          if (current === '*') { head = name; sha = object; }
+          const [ahead, behind] = aheadBehind ? aheadBehind.split(' ').map(Number) : [null, null];
+          list.push({name, kind, short, sha: objectId,
+            upstream: upstream || '', current: current === '*', date: date || '',
+            ahead: Number.isFinite(ahead) ? ahead : null, behind: Number.isFinite(behind) ? behind : null});
+        }
+        if (!head) {
+          [sha, head] = await Promise.all([
+            read(root, ['rev-parse', '--verify', '--quiet', 'HEAD']).then(value => value.trim()).catch(() => ''),
+            read(root, ['symbolic-ref', '-q', 'HEAD']).then(value => value.trim()).catch(() => '')
+          ]);
+        }
+        const tips = [...new Set([...list.filter(ref => ref.kind !== 'tag').map(ref => ref.sha), sha].filter(Boolean))];
+        if (sha && !head) decorations.set(sha, [{name: 'HEAD', kind: 'head', current: true}, ...(decorations.get(sha) || [])]);
+        return {value: {head, detached: !!sha && !head, sha, refs: list, tips},
+          fingerprint: rows + '\0' + sha + '\0' + head, decorations};
+      })().finally(() => { if (pendingRefs === request) pendingRefs = null; });
+      pendingRefs = request;
     }
-    const tips = [...new Set([...list.filter(ref => ref.kind !== 'tag').map(ref => ref.sha), sha].filter(Boolean))];
-    cache = {head, detached: !!sha && !head, sha, refs: list, tips};
-    return cache;
+    const snapshot = await pendingRefs, value = structuredClone(snapshot.value);
+    referenceKeys.set(value, snapshot);
+    return value;
   }
 
   async function refresh() {
-    cache = null;
-    lastFiles = null;
+    pendingRefs = null;
+    known.clear();
+    immutableFiles.clear();
+    listings.clear();
+    historyPages.clear();
     return refs();
   }
 
-  async function parents(id) {
+  async function resolveCommit(id) {
     const rev = safeRev(id);
-    if (known.has(rev)) return known.get(rev);
+    if (isOid(rev) && known.has(rev)) return {id: rev, parents: known.get(rev)};
     const raw = await read(root, ['log', '-1', '--no-show-signature', '--format=%H%x00%P', rev, '--'])
       .catch(() => { throw fail('提交不存在'); });
     const [sha, line = ''] = raw.split('\0');
-    const list = line.trim().split(' ').filter(Boolean);
-    known.set(sha, list);
-    known.set(rev, list);
-    return list;
+    if (!isOid(sha)) throw fail('提交不存在');
+    const parents = line.trim().split(' ').filter(Boolean);
+    remember(known, sha, parents, 1024);
+    return {id: sha, parents};
   }
 
-  async function attachStats(items) {
-    if (!items.length) return;
-    const raw = await read(root, ['diff-tree', '--stdin', '--root', '-r', '-M', '--numstat', '-z'],
-      items.map(item => item.id).join('\n') + '\n').catch(() => '');
-    const parts = raw.split('\0');
-    let current = null;
-    for (let i = 0; i < parts.length; i++) {
-      const part = parts[i];
-      if (!part) continue;
-      if (!part.includes('\t')) { current = items.find(item => item.id === part) || null; continue; }
-      if (!current) continue;
-      const [added, deleted, tail] = part.split('\t');
-      current.stat = current.stat || {added: 0, deleted: 0};
-      current.stat.added += toCount(added);
-      current.stat.deleted += toCount(deleted);
-      if (!tail) i += 2;
-    }
-  }
+  async function parents(id) { return (await resolveCommit(id)).parents.slice(); }
 
   async function commits({ref = '', skip = 0, filter = {}} = {}) {
     const info = await refs();
@@ -289,8 +308,11 @@ export async function repository(directory) {
       selected = [found.sha];
     }
     if (!selected.length) return {items: [], more: false};
+    const snapshot = referenceKeys.get(info);
+    const key = JSON.stringify([snapshot.fingerprint, ref, skip, filter]);
+    if (historyPages.has(key)) return structuredClone(historyPages.get(key));
     const args = ['log', '--no-show-signature', '--topo-order', '--max-count=' + (PAGE + 1), '--skip=' + skip,
-      '-z', '--format=' + LOG_FORMAT];
+      '-z', '--numstat', '--full-diff', '--no-ext-diff', '--no-textconv', '--format=' + LOG_FORMAT];
     if (filter.q) args.push('--fixed-strings', '-i', '--grep=' + filter.q);
     if (filter.author) args.push('--author=' + filter.author);
     if (filter.since) args.push('--since=@' + toEpoch(filter.since, false));
@@ -298,10 +320,15 @@ export async function repository(directory) {
     args.push('--stdin');
     if (filter.path) args.push('--', safePath(filter.path));
     const items = parseLog(await read(root, args, selected.join('\n') + '\n'), info.refs);
-    for (const item of items) known.set(item.id, item.parents);
-    const page = items.slice(0, PAGE);
-    await attachStats(page);
-    return {items: page, more: items.length > PAGE};
+    // Both the graph tips and its labels belong to the same reference snapshot;
+    // a concurrent ref move cannot cache labels from B under the key for A.
+    for (const item of items) {
+      item.refs = snapshot.decorations.get(item.id) || [];
+      remember(known, item.id, item.parents, 1024);
+    }
+    const page = {items: items.slice(0, PAGE), more: items.length > PAGE};
+    remember(historyPages, key, page, 16);
+    return structuredClone(page);
   }
 
   async function commit(id) {
@@ -312,7 +339,7 @@ export async function repository(directory) {
     const [sha, parentLine, author, email, date, committer, committerEmail, committerDate, subject, decorate] = head.split('\0');
     const parents = parentLine.split(' ').filter(Boolean);
     const info = await refs();
-    known.set(sha, parents);
+    remember(known, sha, parents.slice(), 1024);
     return {
       id: sha, parents, author, email, date, committer, committerEmail, committerDate,
       subject, body: body.replace(/\s+$/, '').slice(0, BODY_LIMIT), bodyTruncated: body.length > BODY_LIMIT,
@@ -323,20 +350,25 @@ export async function repository(directory) {
   async function resolveTarget(target) {
     if (!target || typeof target !== 'object') throw fail('对比目标无效');
     if (target.kind === 'commit') {
-      const list = await parents(target.id);
+      const resolved = await resolveCommit(target.id);
+      const list = resolved.parents;
       const index = Number.isSafeInteger(target.parent) ? target.parent : 0;
       if (index < 0 || index >= Math.max(1, list.length)) throw fail('父提交无效');
       return {args: ['diff-tree', '--root', '--no-commit-id', ...diffOptions],
-        revs: list.length ? [list[index], safeRev(target.id)] : [safeRev(target.id)]};
+        revs: list.length ? [list[index], resolved.id] : [resolved.id]};
     }
     if (target.kind === 'range') {
       const a = safeRev(target.a), b = safeRev(target.b);
-      if (target.three) return {args: ['diff', ...diffOptions], revs: [(await read(root, ['merge-base', a, b])).trim(), b]};
-      return {args: ['diff', ...diffOptions], revs: [a, b]};
+      const revs = isOid(a) && isOid(b) ? [a, b] : (await read(root,
+        ['rev-parse', '--revs-only', '--end-of-options', a + '^{commit}', b + '^{commit}'])).trim().split(/\r?\n/);
+      if (revs.length !== 2 || !revs.every(isOid)) throw fail('对比目标无效');
+      if (target.three) revs[0] = (await read(root, ['merge-base', ...revs])).trim();
+      return {args: ['diff', ...diffOptions], revs};
     }
     if (target.kind === 'stash') {
-      const ref = safeRev(target.ref);
-      return {args: ['diff', ...diffOptions], revs: [ref + '^1', ref]};
+      const resolved = await resolveCommit(target.ref);
+      if (!resolved.parents.length) throw fail('暂存不存在');
+      return {args: ['diff', ...diffOptions], revs: [resolved.parents[0], resolved.id]};
     }
     if (target.kind === 'worktree') {
       if (target.stage === 'staged') return {args: ['diff', '--cached', ...diffOptions], revs: []};
@@ -348,30 +380,33 @@ export async function repository(directory) {
   }
 
   async function files(target) {
+    if (!target || typeof target !== 'object') throw fail('对比目标无效');
     const key = JSON.stringify(target);
-    if (lastFiles?.key === key) return lastFiles.items;
-    const spec = await resolveTarget(target);
-    let items;
-    if (spec.untracked) {
-      items = [{status: 'A', path: spec.path, untracked: true}];
-    } else {
+    const immutable = (target.kind === 'commit' && isOid(target.id)) ||
+      (target.kind === 'range' && isOid(target.a) && isOid(target.b)) ||
+      (target.kind === 'stash' && isOid(target.ref));
+    let snapshot = immutable ? immutableFiles.get(key) : null;
+    if (!snapshot) {
+      const spec = await resolveTarget(target);
       const paths = target.path ? ['--', safePath(target.path)] : [];
-      items = parseNameStatus(await read(root, [...spec.args, '--name-status', '-z', ...spec.revs, ...paths]));
-      const stats = parseNumstat(await read(root, [...spec.args, '--numstat', '-z', ...spec.revs, ...paths]).catch(() => ''));
-      for (const item of items) {
-        const found = stats.get(item.path);
-        if (found) Object.assign(item, found);
-      }
+      const items = spec.untracked ? [{status: 'A', path: spec.path, untracked: true}]
+        : parseChanges(await read(root, [...spec.args, '--raw', '--numstat', '-z', ...spec.revs, ...paths]));
+      snapshot = {spec, items};
+      if (immutable && items.length <= 2000) remember(immutableFiles, key, snapshot);
     }
-    lastFiles = {key, items};
-    return items;
+    // patch(index) selects from the last file list shown for this target. Mutable
+    // refs have already been resolved to object IDs, so moving them cannot
+    // silently change the file selected by an existing index.
+    remember(listings, key, snapshot);
+    return structuredClone(snapshot.items);
   }
 
   async function untrackedPatch(file) {
     // Only preview files Git actually reports as untracked. This also excludes
     // .git metadata, ignored files and paths reached through directory links.
     const untracked = await read(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', file]);
-    if (!untracked.split('\0').includes(file.replace(/\\/g, '/'))) throw fail('文件不属于未跟踪列表');
+    const gitPath = process.platform === 'win32' ? file.replace(/\\/g, '/') : file;
+    if (!untracked.split('\0').includes(gitPath)) throw fail('文件不属于未跟踪列表');
     const full = path.join(root, file);
     const info = await lstat(full).catch(() => null);
     if (!info || (!info.isFile() && !info.isSymbolicLink())) throw fail('文件不存在');
@@ -392,11 +427,13 @@ export async function repository(directory) {
   }
 
   async function patch(target, file) {
-    const items = await files(target);
-    const item = items[file];
+    const key = JSON.stringify(target);
+    if (!listings.has(key)) await files(target);
+    const snapshot = listings.get(key);
+    const item = snapshot.items[file];
     if (!Number.isSafeInteger(file) || !item) throw fail('文件不存在');
     if (item.untracked) return untrackedPatch(item.path);
-    const spec = await resolveTarget(target);
+    const spec = snapshot.spec;
     const child = run(root, [...spec.args, '--no-color', '-p', ...spec.revs, '--',
       ...[item.before, item.path].filter(Boolean)]);
     child.on('error', () => {});
@@ -462,7 +499,7 @@ export async function repository(directory) {
     const raw = await read(root, ['log', '--no-show-signature', '--follow', '-M', '--max-count=' + (PAGE + 1),
       '--skip=' + skip, '-z', '--format=' + LOG_FORMAT, rev, '--', safePath(file)]);
     const items = parseLog(raw, info.refs);
-    for (const item of items) known.set(item.id, item.parents);
+    for (const item of items) remember(known, item.id, item.parents.slice(), 1024);
     return {items: items.slice(0, PAGE), more: items.length > PAGE};
   }
 
@@ -476,7 +513,7 @@ export async function repository(directory) {
     let current = null;
     const flush = () => { if (current && current.text !== null) lines.push(current); };
     for (const line of raw.split('\n')) {
-      if (current === null || /^[0-9a-f]{40} \d+ \d+( \d+)?$/.test(line)) {
+      if (current === null || /^(?:[0-9a-f]{40}|[0-9a-f]{64}) \d+ \d+( \d+)?$/.test(line)) {
         flush();
         const [sha, , number] = line.split(' ');
         current = {sha, number: Number(number), author: '', date: '', summary: '', text: null};

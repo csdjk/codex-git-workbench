@@ -1,6 +1,6 @@
 {
   "name": "git-workbench",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "mcpServers": "./.mcp.json",
   "description": "在 Codex 内浏览当前项目的提交历史、逐文件差异与本地改动，并执行常用 Git 操作。",
   "skills": "./skills/",

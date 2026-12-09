@@ -1,0 +1,145 @@
+{
+  "baseline": "f6cf856",
+  "runtime": "v24.14.0",
+  "commitCount": 400,
+  "fileCount": 600,
+  "trials": 5,
+  "scope": "Actual view.js in jsdom: JavaScript, DOM construction and mutations; excludes browser layout/paint and Git/MCP latency.",
+  "results": {
+    "baseline": {
+      "linearGraph": {
+        "medianMs": 0.5783999999999878,
+        "p95Ms": 10.002299999999991,
+        "samplesMs": [
+          10.002299999999991,
+          1.081299999999942,
+          0.5683999999999969,
+          0.5783999999999878,
+          0.504799999999932
+        ]
+      },
+      "wideGraph": {
+        "medianMs": 65.39069999999992,
+        "p95Ms": 67.21040000000016,
+        "samplesMs": [
+          67.21040000000016,
+          64.24049999999988,
+          64.88499999999999,
+          66.45499999999993,
+          65.39069999999992
+        ],
+        "retainedLaneSlots": 6750000
+      },
+      "unchangedHistoryHtml": {
+        "medianMs": 0.9479999999998654,
+        "p95Ms": 1.177900000000136,
+        "samplesMs": [
+          1.177900000000136,
+          1.0467999999998483,
+          0.9302999999999884,
+          0.9479999999998654,
+          0.9065000000000509
+        ]
+      },
+      "historyHtmlBytes": 297946,
+      "historyElements": 6424,
+      "inactiveStatusRefresh": {
+        "medianMs": 254.60760000000005,
+        "p95Ms": 338.3483000000001,
+        "samplesMs": [
+          254.60760000000005,
+          255.8177999999998,
+          242.53880000000026,
+          245.26160000000027,
+          338.3483000000001
+        ],
+        "lastRemovedElements": 12848,
+        "lastAddedElements": 12848
+      },
+      "largeWorkspaceElements": 4223,
+      "largeWorkspaceRefresh": {
+        "medianMs": 379.97469999999976,
+        "p95Ms": 721.7939999999999,
+        "samplesMs": [
+          389.8629000000001,
+          721.7939999999999,
+          205.28020000000015,
+          371.4457999999995,
+          379.97469999999976
+        ]
+      }
+    },
+    "current": {
+      "linearGraph": {
+        "medianMs": 0.24430000000029395,
+        "p95Ms": 0.30860000000029686,
+        "samplesMs": [
+          0.19419999999990978,
+          0.19329999999990832,
+          0.24430000000029395,
+          0.30860000000029686,
+          0.2687000000005355
+        ]
+      },
+      "wideGraph": {
+        "medianMs": 3.386800000000221,
+        "p95Ms": 6.1773999999995794,
+        "samplesMs": [
+          4.677999999999884,
+          3.386800000000221,
+          6.1773999999995794,
+          2.9236000000000786,
+          3.1963999999998123
+        ],
+        "retainedLaneSlots": 71856
+      },
+      "unchangedHistoryHtml": {
+        "medianMs": 1.8538000000007742,
+        "p95Ms": 3.2893999999996595,
+        "samplesMs": [
+          3.2893999999996595,
+          1.7092000000002372,
+          1.694999999999709,
+          2.20299999999952,
+          1.8538000000007742
+        ]
+      },
+      "historyHtmlBytes": 297946,
+      "historyElements": 6424,
+      "inactiveStatusRefresh": {
+        "medianMs": 0.07160000000021682,
+        "p95Ms": 0.08830000000034488,
+        "samplesMs": [
+          0.08830000000034488,
+          0.07420000000001892,
+          0.07160000000021682,
+          0.05370000000038999,
+          0.06409999999959837
+        ],
+        "lastRemovedElements": 0,
+        "lastAddedElements": 0
+      },
+      "largeWorkspaceElements": 4223,
+      "largeWorkspaceRefresh": {
+        "medianMs": 197.8787000000002,
+        "p95Ms": 208.5530000000008,
+        "samplesMs": [
+          184.58870000000024,
+          185.00740000000042,
+          204.51659999999993,
+          197.8787000000002,
+          208.5530000000008
+        ]
+      }
+    }
+  },
+  "speedups": {
+    "linearGraph": 2.367580843222644,
+    "wideGraph": 19.30751742057271,
+    "unchangedHistoryHtml": 0.5113820261082477,
+    "inactiveStatusRefresh": 3555.972067028338,
+    "largeWorkspaceRefresh": 1.920240531194107
+  },
+  "candidateVersion": "1.2.0",
+  "measuredDate": "2026-12-09"
+}

@@ -1,0 +1,77 @@
+{
+  "baseline": "f6cf856",
+  "engine": "fast-check 4.11.0",
+  "seed": 20261209,
+  "replay": "Set FC_SEED and FC_PATH; run node --test --test-name-pattern <test> tests/mcp.property.test.mjs. For baseline replay set GIT_WORKBENCH_PROPERTY_PLUGIN to a baseline plugin snapshot.",
+  "counterexamples": [
+    {
+      "test": "generated competing choose and write requests have one session owner",
+      "path": "0:0:0",
+      "minimal_input": [
+        false,
+        0
+      ],
+      "minimal_sequence": [
+        "Open project 0",
+        "Send choose project 1 and stage concurrently"
+      ],
+      "observation": "Both operations succeeded; a session had no exclusive owner across await.",
+      "boundary": "Real MCP transport and real temporary Git repositories"
+    },
+    {
+      "test": "generated session operation sequences preserve stream ownership and invalidation",
+      "path": "3:1:1:2:2",
+      "minimal_input": [
+        [
+          {
+            "type": "open",
+            "session": 0,
+            "root": 0
+          },
+          {
+            "type": "choose",
+            "session": 0,
+            "root": 0
+          }
+        ]
+      ],
+      "minimal_sequence": [
+        "Open an untracked diff stream",
+        "Choose a project",
+        "Read the old stream"
+      ],
+      "observation": "The old stream still returned bytes after project selection.",
+      "boundary": "Real MCP transport and real temporary Git repositories"
+    },
+    {
+      "test": "generated invalidations reject bytes already waiting in an old stream",
+      "path": "0",
+      "minimal_input": [
+        "choose"
+      ],
+      "minimal_sequence": [
+        "Open stream",
+        "Start next and hold its read",
+        "Choose another project",
+        "Release the old read"
+      ],
+      "observation": "An already pending next returned old bytes after invalidation.",
+      "boundary": "Real MCP service with a controlled repository double to schedule pipe-buffer delivery"
+    },
+    {
+      "test": "generated interleavings keep project path and refs from one repository snapshot",
+      "path": "0:0",
+      "minimal_input": [
+        0
+      ],
+      "minimal_sequence": [
+        "Open project 0",
+        "Start project read and hold refs",
+        "Choose project 1",
+        "Release project 0 refs"
+      ],
+      "observation": "The response combined project 1 path with project 0 refs.",
+      "boundary": "Real MCP service with a controlled repository double to schedule refs completion"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "kind": "finite-abstract-model-check",
+  "scope": {
+    "ui": "Two repositories, two tabs, two targets, at most two pending requests; old/current request generations are an equality abstraction.",
+    "writes": "One view, two repositories, one outstanding write or choose transaction.",
+    "limits": "No production-code equivalence proof, no OS/Git internals, no fairness/liveness proof, no claim of rollback on cancellation."
+  },
+  "correctedRules": {
+    "ui": {
+      "states": 604,
+      "transitions": 4436,
+      "counterexample": null
+    },
+    "writes": {
+      "states": 8,
+      "transitions": 48,
+      "counterexample": null
+    }
+  },
+  "expectedCounterexamples": {
+    "retainedDOM": {
+      "states": 29,
+      "transitions": 63,
+      "counterexample": [
+        {
+          "kind": "open",
+          "value": 0
+        },
+        {
+          "kind": "tab",
+          "value": 1
+        },
+        {
+          "kind": "open",
+          "value": 0
+        }
+      ],
+      "violation": "Duplicate patch elements across retained tab panels"
+    },
+    "staleResponse": {
+      "states": 23,
+      "transitions": 49,
+      "counterexample": [
+        {
+          "kind": "open",
+          "value": 0
+        },
+        {
+          "kind": "open",
+          "value": 0
+        },
+        {
+          "kind": "settle",
+          "value": 0
+        }
+      ],
+      "violation": "A stale response painted the current view"
+    },
+    "switchedWrite": {
+      "states": 6,
+      "transitions": 26,
+      "counterexample": [
+        {
+          "kind": "startWrite"
+        },
+        {
+          "kind": "choose",
+          "value": 1
+        },
+        {
+          "kind": "finishWrite"
+        }
+      ],
+      "violation": "A write result is described as belonging to a different repository"
+    }
+  }
+}

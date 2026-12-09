@@ -1,5 +1,5 @@
-import {App} from '@modelcontextprotocol/ext-apps';
-const panel=new App({name:'git-workbench',version:'1.1.2'},{},{autoResize:false});
+import {App} from '@modelcontextprotocol/ext-apps/app-with-deps';
+const panel=new App({name:'git-workbench',version:'1.2.0'},{},{autoResize:false});
 let resolveLaunch,rejectLaunch;
 const launched=new Promise((yes,no)=>{resolveLaunch=yes;rejectLaunch=no;});
 panel.ontoolresult=result=>{

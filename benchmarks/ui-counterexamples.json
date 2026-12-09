@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "baseline": "f6cf856847e7d2bab6f6345e0c93c1862eb12cb5",
+  "testFile": "tests/ui.property.test.mjs",
+  "runtime": {
+    "node": "24.14.0",
+    "fastCheck": "4.11.0",
+    "jsdom": "26.1.0"
+  },
+  "scope": "Actual view.js executed in jsdom with controlled transport completion. These are UI counterexamples, not measurements of the native Codex host or a proof of the whole application.",
+  "replay": {
+    "instructions": "Set the listed environment variables and invoke node with the listed arguments from the repository root. UI_SOURCE_REF=f6cf856 reproduces the baseline failure; omit UI_SOURCE_REF to check the fix. FC_PATH selects the recorded shrunk case."
+  },
+  "baselineFailures": [
+    {
+      "id": "late-section-after-project-reset",
+      "property": "only the latest section request in the current project may publish",
+      "seed": 20261209,
+      "path": "0:1:0:0:1",
+      "generatedInput": [
+        {
+          "kind": "start",
+          "section": "status"
+        },
+        {
+          "kind": "project-reset"
+        }
+      ],
+      "completion": "The property then resolves remaining requests in reverse order, including the old status request.",
+      "minimalTrace": [
+        "start status read in project A",
+        "reset project data",
+        "resolve the old status read"
+      ],
+      "expected": null,
+      "observed": "request-1",
+      "baselineReplay": "failed",
+      "fixedReplay": "passed",
+      "finalGeneratorReplay": true,
+      "fix": "Every project reset increments all read generations. Each section publishes only when its captured generation is still current.",
+      "env": {
+        "UI_SOURCE_REF": "f6cf856",
+        "FC_SEED": "20261209",
+        "FC_PATH": "0:1:0:0:1"
+      },
+      "nodeArgs": [
+        "--test",
+        "--test-name-pattern=latest section",
+        "tests/ui.property.test.mjs"
+      ]
+    },
+    {
+      "id": "filename-template-token",
+      "property": "repository text remains text and exact action data",
+      "seed": 20261210,
+      "path": "0:3:2",
+      "generatedInput": "%S",
+      "fixturePath": "prefix-%S-suffix.txt",
+      "expected": "prefix-%S-suffix.txt",
+      "observed": "prefix-unstaged-suffix.txt",
+      "failure": "The second template replacement rescanned the inserted filename and changed the stage/discard button's data-path.",
+      "baselineReplay": "failed",
+      "fixedReplay": "passed",
+      "finalGeneratorReplay": true,
+      "fix": "Replace both template tokens in one pass, so inserted data is never interpreted as a template.",
+      "env": {
+        "UI_SOURCE_REF": "f6cf856",
+        "FC_SEED": "20261210",
+        "FC_PATH": "0:3:2"
+      },
+      "nodeArgs": [
+        "--test",
+        "--test-name-pattern=repository text",
+        "tests/ui.property.test.mjs"
+      ]
+    },
+    {
+      "id": "newline-in-focus-selector",
+      "property": "repository text remains text and exact action data",
+      "seed": 20261212,
+      "path": "4:2:2",
+      "generatedInput": "\n",
+      "fixturePath": "prefix-\n-suffix.txt",
+      "failure": "renderPanel tried to restore focus using a CSS attribute selector containing a raw newline; querySelector threw a SyntaxError.",
+      "baselineReplay": "failed",
+      "fixedReplay": "passed",
+      "finalGeneratorReplay": true,
+      "fix": "Focus restoration uses exact DOM dataset comparisons and constant selectors; filenames are no longer interpolated into CSS.",
+      "platformNote": "The renderer case is valid independently of the host filesystem. A Windows checkout cannot create a newline filename; the browser smoke test used a real Windows-compatible Unicode/%S/bracket filename.",
+      "env": {
+        "UI_SOURCE_REF": "f6cf856",
+        "FC_SEED": "20261212",
+        "FC_PATH": "4:2:2"
+      },
+      "nodeArgs": [
+        "--test",
+        "--test-name-pattern=repository text",
+        "tests/ui.property.test.mjs"
+      ]
+    }
+  ],
+  "historicalRegressionCoverage": [
+    {
+      "property": "tab/open/resolve/chunk/reject/close interleavings isolate diff output",
+      "baselineReplay": "passed",
+      "fixedReplay": "passed",
+      "protects": [
+        "one copy of diff DOM IDs",
+        "late patch/blame results cannot enter a new target",
+        "blame sends ref for the selected historical revision"
+      ],
+      "note": "These fixes were already present in f6cf856. The current property protects them; it is not a newly discovered baseline failure."
+    },
+    {
+      "property": "aborted network operations never claim the repository stayed unchanged",
+      "baselineReplay": "passed",
+      "fixedReplay": "passed",
+      "protects": [
+        "abort before completion warns that an operation may already be partially complete",
+        "completion winning an abort race remains a completed operation"
+      ]
+    }
+  ],
+  "candidateIntegrationReview": [
+    {
+      "id": "choose-owner-busy-rejection",
+      "classification": "candidate-integration regression risk",
+      "trace": [
+        "first choose accepted by the service",
+        "second choose rejected as busy",
+        "a latest-wins UI ticket would discard the accepted first response"
+      ],
+      "discovery": "Identified during review of this candidate's generation changes together with the service's new busy guard.",
+      "baselineClaim": false,
+      "fix": "A single choosing owner disables project choices and ignores repeat submissions until success/error cleanup. No latest-wins token is used for this mutating selection.",
+      "property": "project choices have one owner through success and busy rejection",
+      "fixedReplay": "passed"
+    },
+    {
+      "id": "project-switch-clears-dom-before-read",
+      "classification": "candidate-integration regression risk",
+      "discovery": "When unrelated section renders were removed, boot no longer incidentally cleared the previous project's diff while waiting for status.",
+      "baselineClaim": false,
+      "fix": "resetData explicitly renders the cleared state synchronously.",
+      "property": "project choices have one owner through success and busy rejection",
+      "assertion": "After accepted choose and before its held status response, no old patch/blame DOM remains."
+    }
+  ],
+  "otherRegressionCoverage": [
+    {
+      "property": "read previews freeze known SHAs while stash writes retain their selector",
+      "protects": [
+        "branch comparison uses known HEAD and branch SHAs",
+        "stash preview uses the selected stash SHA",
+        "file list and diff retain the same selected HEAD SHA",
+        "stash apply/pop/drop keep the stash selector"
+      ],
+      "fixtureNote": "Generated 40-digit SHA-shaped values represent supplied read metadata. Actual Git object existence and service validation are covered separately."
+    },
+    {
+      "property": "compact graph rendering matches the baseline for generated DAGs and viewport changes",
+      "numRuns": 200,
+      "oracle": "Complete commit row HTML, including SVG paths, overflow badges and selected state, is compared to f6cf856.",
+      "proofLimit": "Differential generated testing covers the exercised inputs; it is not a proof of arbitrary Git graph correctness."
+    }
+  ],
+  "finalSuite": {
+    "seed": 20261209,
+    "properties": 7,
+    "generatedTrials": 447,
+    "result": "passed"
+  },
+  "browserSmoke": {
+    "status": "passed",
+    "transport": "real packaged MCP service with an isolated temporary Git repository",
+    "browser": "Ego Chromium",
+    "nativeCodexHost": "not exercised",
+    "checks": [
+      "all five tabs loaded real MCP data",
+      "committed file diff followed by workspace diff; exactly one #patch and all four inactive panels empty",
+      "real filename src/特殊 & %S [review].txt preserved in every action dataset and patch output",
+      "closing diff restored focus to that exact filename",
+      "commit subject containing <svg onload=\"window.__probe=1\"> remained text; no injected event attributes and no probe execution",
+      "all DOM IDs unique at completion"
+    ]
+  }
+}

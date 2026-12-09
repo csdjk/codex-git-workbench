@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cp, mkdtemp, mkdir, realpath, rm, writeFile} from 'node:fs/promises';
+import {cp, mkdtemp, mkdir, readFile, realpath, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -94,7 +94,8 @@ test('distributed plugin initializes and serves Git tools and a self-contained p
     clientInfo: {name: 'git-workbench-smoke-test', version: '1.0.0'}
   });
   assert.equal(initialized.serverInfo.name, 'git_workbench');
-  assert.equal(initialized.serverInfo.version, '1.1.2');
+  const manifest = JSON.parse(await readFile(path.join(installed, '.codex-plugin', 'plugin.json'), 'utf8'));
+  assert.equal(initialized.serverInfo.version, manifest.version);
   client.notify('notifications/initialized');
 
   const tools = (await client.request('tools/list')).tools;

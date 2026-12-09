@@ -1,0 +1,612 @@
+{
+  "schema": 1,
+  "baselineRef": "f6cf856",
+  "platform": "win32",
+  "node": "v24.14.0",
+  "git": "git version 2.53.0.windows.1",
+  "runs": 5,
+  "fixture": {
+    "commits": 160,
+    "files": 500,
+    "additionalBranches": 120,
+    "stagedFiles": 30,
+    "untrackedFiles": 5
+  },
+  "method": "Identical disposable repository; baseline/candidate order alternates within each scenario; each sample uses a new handle. Setup and repository() are excluded. TRACE2 start events count Git processes. Warm cases explicitly preload the same data. No operating-system cache flushing.",
+  "results": [
+    {
+      "implementation": "baseline",
+      "scenario": "refs-cold",
+      "scope": "fresh repository handle, first reference snapshot",
+      "medianMs": 266.258,
+      "minMs": 256.006,
+      "maxMs": 954.186,
+      "gitProcesses": [
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "samples": [
+        {
+          "ms": 954.186,
+          "gitProcesses": 3
+        },
+        {
+          "ms": 274.218,
+          "gitProcesses": 3
+        },
+        {
+          "ms": 256.571,
+          "gitProcesses": 3
+        },
+        {
+          "ms": 256.006,
+          "gitProcesses": 3
+        },
+        {
+          "ms": 266.258,
+          "gitProcesses": 3
+        }
+      ]
+    },
+    {
+      "implementation": "candidate",
+      "scenario": "refs-cold",
+      "scope": "fresh repository handle, first reference snapshot",
+      "medianMs": 106.823,
+      "minMs": 106.386,
+      "maxMs": 138.653,
+      "gitProcesses": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "samples": [
+        {
+          "ms": 138.653,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 106.386,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 106.823,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 106.471,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 118.54,
+          "gitProcesses": 1
+        }
+      ]
+    },
+    {
+      "implementation": "baseline",
+      "scenario": "history-cold",
+      "scope": "fresh handle, 50 commits plus line counts",
+      "medianMs": 465.455,
+      "minMs": 449.108,
+      "maxMs": 516.62,
+      "gitProcesses": [
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "samples": [
+        {
+          "ms": 516.62,
+          "gitProcesses": 5
+        },
+        {
+          "ms": 463.146,
+          "gitProcesses": 5
+        },
+        {
+          "ms": 449.108,
+          "gitProcesses": 5
+        },
+        {
+          "ms": 482.691,
+          "gitProcesses": 5
+        },
+        {
+          "ms": 465.455,
+          "gitProcesses": 5
+        }
+      ]
+    },
+    {
+      "implementation": "candidate",
+      "scenario": "history-cold",
+      "scope": "fresh handle, 50 commits plus line counts",
+      "medianMs": 217.834,
+      "minMs": 199.279,
+      "maxMs": 259.121,
+      "gitProcesses": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "samples": [
+        {
+          "ms": 259.121,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 212.722,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 199.279,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 217.834,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 225.95,
+          "gitProcesses": 2
+        }
+      ]
+    },
+    {
+      "implementation": "baseline",
+      "scenario": "history-repeat",
+      "scope": "same handle, same page previously read once",
+      "medianMs": 215.395,
+      "minMs": 196.047,
+      "maxMs": 234.604,
+      "gitProcesses": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "samples": [
+        {
+          "ms": 234.604,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 215.395,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 209.316,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 227.568,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 196.047,
+          "gitProcesses": 2
+        }
+      ]
+    },
+    {
+      "implementation": "candidate",
+      "scenario": "history-repeat",
+      "scope": "same handle, same page previously read once",
+      "medianMs": 119.468,
+      "minMs": 107.115,
+      "maxMs": 135.42,
+      "gitProcesses": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "samples": [
+        {
+          "ms": 108.244,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 132.146,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 135.42,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 107.115,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 119.468,
+          "gitProcesses": 1
+        }
+      ]
+    },
+    {
+      "implementation": "baseline",
+      "scenario": "files-500-cold",
+      "scope": "fresh handle, root commit with 500 files",
+      "medianMs": 229.768,
+      "minMs": 218.404,
+      "maxMs": 297.535,
+      "gitProcesses": [
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "samples": [
+        {
+          "ms": 233.859,
+          "gitProcesses": 3
+        },
+        {
+          "ms": 297.535,
+          "gitProcesses": 3
+        },
+        {
+          "ms": 226.797,
+          "gitProcesses": 3
+        },
+        {
+          "ms": 218.404,
+          "gitProcesses": 3
+        },
+        {
+          "ms": 229.768,
+          "gitProcesses": 3
+        }
+      ]
+    },
+    {
+      "implementation": "candidate",
+      "scenario": "files-500-cold",
+      "scope": "fresh handle, root commit with 500 files",
+      "medianMs": 158.162,
+      "minMs": 150.126,
+      "maxMs": 186.843,
+      "gitProcesses": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "samples": [
+        {
+          "ms": 153.604,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 158.645,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 186.843,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 158.162,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 150.126,
+          "gitProcesses": 2
+        }
+      ]
+    },
+    {
+      "implementation": "baseline",
+      "scenario": "files-alternating-repeat",
+      "scope": "two previously read immutable commit file lists, alternating",
+      "medianMs": 314.133,
+      "minMs": 295.151,
+      "maxMs": 487.698,
+      "gitProcesses": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "samples": [
+        {
+          "ms": 314.133,
+          "gitProcesses": 4
+        },
+        {
+          "ms": 487.698,
+          "gitProcesses": 4
+        },
+        {
+          "ms": 384.609,
+          "gitProcesses": 4
+        },
+        {
+          "ms": 310.923,
+          "gitProcesses": 4
+        },
+        {
+          "ms": 295.151,
+          "gitProcesses": 4
+        }
+      ]
+    },
+    {
+      "implementation": "candidate",
+      "scenario": "files-alternating-repeat",
+      "scope": "two previously read immutable commit file lists, alternating",
+      "medianMs": 0.404,
+      "minMs": 0.39,
+      "maxMs": 2.037,
+      "gitProcesses": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "samples": [
+        {
+          "ms": 0.404,
+          "gitProcesses": 0
+        },
+        {
+          "ms": 0.403,
+          "gitProcesses": 0
+        },
+        {
+          "ms": 2.037,
+          "gitProcesses": 0
+        },
+        {
+          "ms": 0.39,
+          "gitProcesses": 0
+        },
+        {
+          "ms": 0.408,
+          "gitProcesses": 0
+        }
+      ]
+    },
+    {
+      "implementation": "baseline",
+      "scenario": "staged-files-cold",
+      "scope": "fresh handle, live index with 30 changed files",
+      "medianMs": 149.166,
+      "minMs": 141.324,
+      "maxMs": 1966.181,
+      "gitProcesses": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "samples": [
+        {
+          "ms": 163.41,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 1966.181,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 141.324,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 144.642,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 149.166,
+          "gitProcesses": 2
+        }
+      ]
+    },
+    {
+      "implementation": "candidate",
+      "scenario": "staged-files-cold",
+      "scope": "fresh handle, live index with 30 changed files",
+      "medianMs": 84.441,
+      "minMs": 75.661,
+      "maxMs": 210.519,
+      "gitProcesses": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "samples": [
+        {
+          "ms": 90.531,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 210.519,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 75.661,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 81.575,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 84.441,
+          "gitProcesses": 1
+        }
+      ]
+    },
+    {
+      "implementation": "baseline",
+      "scenario": "status",
+      "scope": "live working tree and index",
+      "medianMs": 88.535,
+      "minMs": 68.742,
+      "maxMs": 100.048,
+      "gitProcesses": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "samples": [
+        {
+          "ms": 88.535,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 96.372,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 100.048,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 69.951,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 68.742,
+          "gitProcesses": 1
+        }
+      ]
+    },
+    {
+      "implementation": "candidate",
+      "scenario": "status",
+      "scope": "live working tree and index",
+      "medianMs": 75.619,
+      "minMs": 69.468,
+      "maxMs": 93.464,
+      "gitProcesses": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "samples": [
+        {
+          "ms": 75.619,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 74.16,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 93.464,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 76.261,
+          "gitProcesses": 1
+        },
+        {
+          "ms": 69.468,
+          "gitProcesses": 1
+        }
+      ]
+    },
+    {
+      "implementation": "baseline",
+      "scenario": "statistics",
+      "scope": "contributors and recent activity",
+      "medianMs": 81.29,
+      "minMs": 79.247,
+      "maxMs": 97.999,
+      "gitProcesses": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "samples": [
+        {
+          "ms": 96.665,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 97.999,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 80.659,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 81.29,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 79.247,
+          "gitProcesses": 2
+        }
+      ]
+    },
+    {
+      "implementation": "candidate",
+      "scenario": "statistics",
+      "scope": "contributors and recent activity",
+      "medianMs": 85.55,
+      "minMs": 82.17,
+      "maxMs": 109.016,
+      "gitProcesses": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "samples": [
+        {
+          "ms": 102.62,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 109.016,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 85.55,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 83.665,
+          "gitProcesses": 2
+        },
+        {
+          "ms": 82.17,
+          "gitProcesses": 2
+        }
+      ]
+    }
+  ],
+  "candidateVersion": "1.2.0",
+  "measuredDate": "2026-12-09"
+}

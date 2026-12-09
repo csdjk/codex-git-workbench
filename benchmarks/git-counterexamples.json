@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "baseline": "f6cf856847e7d2bab6f6345e0c93c1862eb12cb5",
+  "generator": "fast-check 4.11.0",
+  "platform": "win32",
+  "node": "24.14.0",
+  "git": "2.53.0.windows.1",
+  "meaning": "Generated and shrunk counterexamples observed against baseline. These are test results, not formal proofs.",
+  "replay": "Set FC_SEED to the exact seed and FC_PATH to path; use node --test --test-name-pattern with the matching test. For baseline replay set GIT_WORKBENCH_PROPERTY_MODULE to a temporary copy of baseline git.mjs.",
+  "cases": [
+    {
+      "property": "live working-tree file lists follow every external edit",
+      "seed": 20261210,
+      "path": "0:0",
+      "counterexample": [
+        [
+          false,
+          true
+        ]
+      ],
+      "shrinks": 1,
+      "observed": "After a clean read then an external edit, files() returned an empty cached list.",
+      "expected": "One changed file."
+    },
+    {
+      "property": "mutable references and history follow external branch movement",
+      "seed": 20261211,
+      "path": "0:0",
+      "counterexample": [
+        [
+          false,
+          true
+        ]
+      ],
+      "shrinks": 1,
+      "observed": "refs() kept the first commit after the checked-out branch moved externally.",
+      "expected": "The newly selected commit."
+    },
+    {
+      "property": "parents of a mutable name agree with Git after refresh",
+      "seed": 20261212,
+      "path": "1",
+      "counterexample": [
+        [
+          false,
+          true
+        ]
+      ],
+      "shrinks": 0,
+      "observed": "parents() returned [] for the child commit after refresh.",
+      "expected": "One parent, the initial commit."
+    },
+    {
+      "property": "Git tree filenames preserve tabs, newlines and line counts",
+      "seed": 20261213,
+      "path": "6:0",
+      "counterexample": [
+        "a\t.txt"
+      ],
+      "shrinks": 1,
+      "observed": "The filename survived but added and deleted counts were undefined.",
+      "expected": {
+        "path": "a\t.txt",
+        "added": 2,
+        "deleted": 0
+      }
+    },
+    {
+      "property": "blame preserves every line for SHA-1 and SHA-256 objects",
+      "seed": 20261214,
+      "path": "4:0:0:0:0:0",
+      "counterexample": [
+        "sha256",
+        [
+          "a",
+          "a"
+        ]
+      ],
+      "shrinks": 5,
+      "observed": [
+        "a"
+      ],
+      "expected": [
+        "a",
+        "a"
+      ]
+    }
+  ]
+}

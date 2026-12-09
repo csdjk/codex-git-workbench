@@ -1,0 +1,62 @@
+{
+  "baselineCommit": "f6cf856847e7d2bab6f6345e0c93c1862eb12cb5",
+  "environment": {
+    "node": "v24.14.0",
+    "platform": "win32",
+    "arch": "x64"
+  },
+  "trackedFiles": 42,
+  "totalTrackedBytes": 1501159,
+  "runtimeFileCount": 13,
+  "runtimeBytes": 1290431,
+  "bundleBytes": 1164494,
+  "firstPartySourceBytes": 123263,
+  "firstPartySourceLines": 2626,
+  "bundles": [
+    {
+      "path": "plugins/git-workbench/panel/server.cjs",
+      "bytes": 689509
+    },
+    {
+      "path": "plugins/git-workbench/panel/widget.js",
+      "bytes": 474985
+    }
+  ],
+  "source": [
+    {
+      "path": "plugins/git-workbench/git.mjs",
+      "bytes": 30231,
+      "lines": 662
+    },
+    {
+      "path": "plugins/git-workbench/panel/context.mjs",
+      "bytes": 1308,
+      "lines": 31
+    },
+    {
+      "path": "plugins/git-workbench/panel/service.mjs",
+      "bytes": 7858,
+      "lines": 121
+    },
+    {
+      "path": "plugins/git-workbench/panel/widget.mjs",
+      "bytes": 1926,
+      "lines": 38
+    },
+    {
+      "path": "plugins/git-workbench/ui/index.html",
+      "bytes": 1682,
+      "lines": 29
+    },
+    {
+      "path": "plugins/git-workbench/ui/style.css",
+      "bytes": 17471,
+      "lines": 293
+    },
+    {
+      "path": "plugins/git-workbench/ui/view.js",
+      "bytes": 62787,
+      "lines": 1452
+    }
+  ]
+}

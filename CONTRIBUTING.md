@@ -48,6 +48,20 @@ npm test
 
 `panel/server.cjs` 和 `panel/widget.js` 是已提交的构建产物，请修改相应源码后重新生成。测试使用临时 Git 仓库，CI 覆盖 Windows / Linux 与 Node.js 22 / 24。
 
+## 属性测试与性能复现
+
+`npm run validate` 一次运行语法检查、有限模型检查、构建一致性和全部测试。属性测试可单独运行：
+
+```bash
+npm run test:properties
+npm run check:invariants
+npm run bench
+```
+
+基准和部分行为等价测试会读取固定基线 `f6cf856`，请使用保留历史的 Git clone。浅克隆可先运行 `git fetch --unshallow`；下载 ZIP 适用于安装插件，不包含这些基线比较需要的提交历史。
+
+性能测试使用一次性生成的仓库，分别报告冷查询、已预读的热查询、Git 进程数、UI DOM 操作和分发字节。不同机器的绝对耗时不能直接比较。具体方法见[性能报告](docs/performance.md)，反例重放、已知缺陷对应关系和证明边界见[不变量说明](docs/invariants.md)。
+
 ## 版本与发布
 
 插件清单、`package.json`、MCP 服务和 UI bridge 的版本应一致。发布前更新 `CHANGELOG.md` 并重建产物。构建脚本负责收集实际打包依赖的许可证，请同时提交相应声明文件。

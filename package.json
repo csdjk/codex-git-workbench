@@ -1,6 +1,6 @@
 {
   "name": "git-workbench-marketplace",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "private": true,
   "description": "A Codex plugin for browsing Git history, diffs, branches, working changes, stashes, and repository activity.",
   "type": "module",
@@ -21,12 +21,21 @@
     "build:check": "node scripts/build.mjs --check",
     "check": "node scripts/check.mjs",
     "test": "node --test tests/*.test.mjs",
-    "validate": "npm run check && npm run build:check && npm test"
+    "validate": "npm run check && npm run check:invariants && npm run build:check && npm test",
+    "check:invariants": "node scripts/check-invariants.mjs",
+    "test:properties": "node --test tests/*.property.test.mjs",
+    "bench:mcp": "node scripts/bench-mcp.mjs",
+    "bench:git": "node scripts/bench-git.mjs",
+    "bench:ui": "node scripts/bench-ui.mjs",
+    "bench:size": "node scripts/bench-size.mjs",
+    "bench": "npm run bench:git && npm run bench:mcp && npm run bench:ui && npm run bench:size"
   },
   "devDependencies": {
     "@modelcontextprotocol/ext-apps": "1.7.5",
     "@modelcontextprotocol/sdk": "1.32.2",
     "esbuild": "0.28.2",
+    "fast-check": "4.11.0",
+    "jsdom": "26.1.0",
     "zod": "4.6.7"
   }
 }
