@@ -20,15 +20,23 @@ const changes = fc.array(fc.boolean(), {minLength: 2, maxLength: 5});
 const text = fc.array(fc.constantFrom('a', 'b', '0', ' ', '中', 'é'), {minLength: 1, maxLength: 16}).map(value => value.join(''));
 const filename = fc.array(fc.constantFrom('a', 'b', '0', ' ', '[', ']', '-', '_', '中', 'é'), {maxLength: 8}).map(value => 'file-' + value.join('') + '.txt');
 
-function gitInput(root, args, input) {
+function gitInput(root, args, input = '') {
   return new Promise((resolve, reject) => {
-    const child = spawn('git', ['-C', root, ...args], {windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']});
-    let output = '', error = '';
+    const child = spawn('git', ['-C', root, ...args], {
+      windowsHide: true, stdio: [input.length ? 'pipe' : 'ignore', 'pipe', 'pipe']
+    });
+    let output = '', error = '', inputError;
     child.stdout.on('data', part => { output += part; });
     child.stderr.on('data', part => { error += part; });
     child.once('error', reject);
-    child.once('close', code => code === 0 ? resolve(output.trimEnd()) : reject(Error(error)));
-    child.stdin.end(input);
+    child.once('close', (code, signal) => code === 0 ? resolve(output.trimEnd())
+      : reject(Error(error.trim() || inputError?.message || 'Git exited with ' + (signal || code))));
+    if (child.stdin) {
+      // Git may close stdin before a pending write completes. Its exit status
+      // and stderr still decide success; an EPIPE must not escape unhandled.
+      child.stdin.on('error', issue => { inputError = issue; });
+      child.stdin.end(input);
+    }
   });
 }
 
