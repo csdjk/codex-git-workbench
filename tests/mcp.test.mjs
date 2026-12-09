@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cp, mkdtemp, mkdir, rm, writeFile} from 'node:fs/promises';
+import {cp, mkdtemp, mkdir, realpath, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -108,7 +108,7 @@ test('distributed plugin initializes and serves Git tools and a self-contained p
   const opened = await call('open_workbench', {path: repo});
   assert.notEqual(opened.isError, true, JSON.stringify(opened.content));
   const view = opened._meta.history;
-  assert.equal(path.resolve(view.root), path.resolve(repo));
+  assert.equal(await realpath(view.root), await realpath(repo));
   assert.deepEqual(view.choices, [], 'Test must not discover personal Codex projects');
   assert.ok(view.session);
 
