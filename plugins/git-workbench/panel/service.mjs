@@ -29,9 +29,13 @@ async function main() {
     return {name:repo?path.basename(repo.root):'',root:repo?.root||'',head:info?.head||'',sha:info?.sha||'',detached:!!info?.detached,
       refs:info?info.refs:[],choices:v.choices.map(({name,path:root},index)=>({name,path:root,index}))};
   };
+  function stopStream(stream) {
+    stream.git.kill();
+    stream.git.stdout.destroy();
+  }
   function clearStreams(view) {
     view.generation++;
-    for(const stream of view.streams.values()) stream.git.kill();
+    for(const stream of view.streams.values()) stopStream(stream);
     view.streams.clear();
   }
   function expire(key,view) {
@@ -117,22 +121,30 @@ async function main() {
         if(v.busy) throw Error('上一个操作还在执行，请稍候再试');
         const generation=v.generation;
         const git=await repo.patch(q.target,q.file??0);
-        if(views.get(q.session)!==v || v.generation!==generation){git.kill();throw Error('项目已更新，请重新选择文件');}
+        if(views.get(q.session)!==v || v.generation!==generation){stopStream({git});throw Error('项目已更新，请重新选择文件');}
         const stream=randomUUID();
         git.stderr.resume();
         const closed=new Promise(resolve=>{git.on('error',()=>resolve(false));git.on('close',code=>resolve(code===0));});
-        v.streams.set(stream,{git,closed,iter:git.stdout[Symbol.asyncIterator]()});
+        const iter=git.stdout[Symbol.asyncIterator]();
+        // Start the readable listener before child exit can drain an unused pipe.
+        // Retain one chunk only; settle errors now in case this stream is cancelled.
+        const first=iter.next().then(chunk=>({chunk}),error=>({error}));
+        v.streams.set(stream,{git,closed,iter,first});
         return data({stream});
       }
       const s=v.streams.get(q.stream);
       if(!s) throw Error('请重新选择文件');
-      if(q.route==='cancel'){s.git.kill();v.streams.delete(q.stream);return data({});}
+      if(q.route==='cancel'){stopStream(s);v.streams.delete(q.stream);return data({});}
       try {
-        const chunk=await s.iter.next();
+        const first=s.first;
+        s.first=null;
+        const settled=first?await first:null;
+        if(settled && 'error' in settled) throw settled.error;
+        const chunk=settled?settled.chunk:await s.iter.next();
         if(v.streams.get(q.stream)!==s) throw Error('项目已更新，请重新选择文件');
         if(chunk.done){v.streams.delete(q.stream);if(!await s.closed) throw Error('Git 读取差异失败');}
         return data({done:chunk.done,bytes:chunk.value?.toString('base64')});
-      } catch(error){v.streams.delete(q.stream);s.git.kill();throw error;}
+      } catch(error){v.streams.delete(q.stream);stopStream(s);throw error;}
   });
   mcp.registerTool('write_workbench',{title:'执行 Git 操作',description:'为已打开的 Git 工作台面板执行 Git 写操作，例如切换分支、提交、拉取和推送。',
     annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:true},

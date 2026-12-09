@@ -149,6 +149,40 @@ test('generated resource read and edit sequences preserve fresh inline assets', 
   }), {...options, numRuns: 12});
 });
 
+test('generated small Git patches retain bytes when the first next is delayed', {timeout: 60000}, async t => {
+  const {client, fixture} = await setup(t, {lines: 1});
+  const session = ok(await client.call('open_workbench', {path: fixture.repos[0]})).session;
+  const lines = fc.array(fc.array(fc.constantFrom('a', '汉字', '🙂', 'é', '\t'), {minLength: 1, maxLength: 12})
+    .map(parts => parts.join('')), {minLength: 1, maxLength: 6});
+  await fc.assert(fc.asyncProperty(lines, fc.constantFrom(50, 100, 200), async (added, delay) => {
+    await writeFile(path.join(fixture.repos[0], 'changes.txt'), 'before\n' + added.join('\n') + '\n');
+    ok(await call(client, {session, route: 'refresh'}));
+    const expected = Buffer.from(fixture.git(fixture.repos[0], '--no-pager', '-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--', 'changes.txt'));
+    assert.ok(expected.length > 0 && expected.length < 4096, 'Exercise a real Git child with a small pipe payload');
+    const target = {kind: 'worktree', stage: 'unstaged', path: 'changes.txt'};
+    const stream = ok(await call(client, {session, route: 'patch', target, file: 0})).stream;
+    // The real child can exit before the consumer starts reading. Node flushes
+    // unused child pipes on exit, so registering a dormant iterator loses data.
+    await new Promise(resolve => setTimeout(resolve, delay));
+    const chunks = [];
+    for (;;) {
+      const page = ok(await call(client, {session, route: 'next', stream}));
+      if (page.done) break;
+      chunks.push(Buffer.from(page.bytes, 'base64'));
+    }
+    assert.deepEqual(Buffer.concat(chunks), expected, 'Delayed first next must return the complete native Git patch');
+    assert.equal((await call(client, {session, route: 'next', stream})).isError, true);
+
+    // Cancel an unread prefetch too. A rejection must not escape into the
+    // process; the next real tool request proves the server remains usable.
+    const cancelled = ok(await call(client, {session, route: 'patch', target, file: 0})).stream;
+    ok(await call(client, {session, route: 'cancel', stream: cancelled}));
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal((await call(client, {session, route: 'next', stream: cancelled})).isError, true);
+    ok(await call(client, {session, route: 'project'}));
+  }), {...options, numRuns: 12});
+});
+
 test('generated multibyte Git diffs survive every actual stdio chunk boundary', {timeout: 60000}, async t => {
   const {client, fixture} = await setup(t, {lines: 1});
   const session = ok(await client.call('open_workbench', {path: fixture.repos[0]})).session;

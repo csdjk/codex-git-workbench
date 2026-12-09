@@ -58,14 +58,14 @@
   },
   "candidateMetrics": {
     "runtimeFileCount": 13,
-    "runtimeBytes": 913396,
-    "bundleBytes": 780222,
-    "firstPartySourceBytes": 130500,
-    "firstPartySourceLines": 2749,
+    "runtimeBytes": 914138,
+    "bundleBytes": 780412,
+    "firstPartySourceBytes": 131052,
+    "firstPartySourceLines": 2761,
     "bundles": [
       {
         "path": "plugins/git-workbench/panel/server.cjs",
-        "bytes": 413880
+        "bytes": 414070
       },
       {
         "path": "plugins/git-workbench/panel/widget.js",
@@ -85,8 +85,8 @@
       },
       {
         "path": "plugins/git-workbench/panel/service.mjs",
-        "bytes": 9390,
-        "lines": 157
+        "bytes": 9942,
+        "lines": 169
       },
       {
         "path": "plugins/git-workbench/panel/widget.mjs",
@@ -113,23 +113,23 @@
   "changes": {
     "runtimeBytes": {
       "before": 1290431,
-      "after": 913396,
-      "reductionPercent": 29.22
+      "after": 914138,
+      "reductionPercent": 29.16
     },
     "bundleBytes": {
       "before": 1164494,
-      "after": 780222,
-      "reductionPercent": 33
+      "after": 780412,
+      "reductionPercent": 32.98
     },
     "firstPartySourceBytes": {
       "before": 123263,
-      "after": 130500,
-      "reductionPercent": -5.87
+      "after": 131052,
+      "reductionPercent": -6.32
     },
     "firstPartySourceLines": {
       "before": 2626,
-      "after": 2749,
-      "reductionPercent": -4.68
+      "after": 2761,
+      "reductionPercent": -5.14
     }
   }
 }

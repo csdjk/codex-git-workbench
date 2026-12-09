@@ -1,0 +1,37 @@
+{
+  "pre_fix_commit": "4d791f065a34aad92a21d4d4e1f97dd12c04f061",
+  "discovered_by": "Ubuntu Node 22 CI smoke test; reproduced independently with real Git on Windows",
+  "property": "generated small Git patches retain bytes when the first next is delayed",
+  "runtime": {
+    "node": "v24.14.0",
+    "platform": "win32",
+    "git": "git version 2.53.0.windows.1"
+  },
+  "fast_check": {
+    "version": "4.11.0",
+    "seed": 20261209,
+    "path": "0:0:0:0",
+    "runs_before_failure": 1,
+    "shrinks": 3
+  },
+  "smallest_input": {
+    "added_lines": [
+      "a"
+    ],
+    "first_next_delay_ms": 50
+  },
+  "operation_sequence": [
+    "write changes.txt as before\\na\\n",
+    "refresh the opened temporary repository",
+    "patch a tracked unstaged changes.txt using the real Git process",
+    "delay 50 ms before the first next",
+    "read to EOF and compare all bytes with native git diff"
+  ],
+  "failure": {
+    "expected_bytes": 130,
+    "actual_bytes": 0
+  },
+  "cause": "Creating an async iterator alone did not activate its readable listener. A short-lived child exited and Node flushStdio resumed its unused stdout, dropping bytes before the first remote next.",
+  "fix": "Start and settle one initial iterator next at registration. Consume its result exactly once, retain normal demand-driven reads thereafter, and destroy stdout when cancelling or invalidating the stream.",
+  "scope": "This counterexample was reproduced against 4d791f0; it is not attributed to the earlier f6cf856 baseline without replay."
+}
