@@ -18,7 +18,7 @@ const filterSchema=z.object({q:z.string().optional(),author:z.string().optional(
 async function main() {
   const {repository}=await loadLocal('../git.mjs');
   const {workspaceDirectory,projectChoices}=await loadLocal('./context.mjs');
-  const mcp=new McpServer({name:'git_workbench',version:'1.2.0'});
+  const mcp=new McpServer({name:'git_workbench',version:'1.2.1'});
   const uri='ui://git-workbench/panel.html';
   const views=new Map();
   const annotations={readOnlyHint:true,destructiveHint:false,openWorldHint:false};

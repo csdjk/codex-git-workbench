@@ -2,7 +2,7 @@
 
 本文件记录面向用户的变化。版本采用语义化版本号。
 
-## [1.2.0] - 2026-12-09
+## [1.2.1] - 2026-12-09
 
 ### Changed
 
@@ -56,5 +56,5 @@
 
 公开整理前的本地版本，已具备提交、工作区、分支、Stash 与统计面板。
 
-[1.2.0]: https://github.com/csdjk/git-workbench-marketplace/releases/tag/v1.2.0
+[1.2.1]: https://github.com/csdjk/git-workbench-marketplace/releases/tag/v1.2.1
 [1.1.2]: https://github.com/csdjk/git-workbench-marketplace/releases/tag/v1.1.2

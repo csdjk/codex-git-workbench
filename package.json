@@ -1,6 +1,6 @@
 {
   "name": "git-workbench-marketplace",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "A Codex plugin for browsing Git history, diffs, branches, working changes, stashes, and repository activity.",
   "type": "module",
