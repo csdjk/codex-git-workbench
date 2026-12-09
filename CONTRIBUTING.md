@@ -30,6 +30,24 @@ npm test
 
 请勿提交令牌、私人绝对路径、用户 Codex 配置、个人仓库内容或生成的测试目录。保留现有确认交互与参数校验，不添加跳过 Git 钩子或静默执行破坏性操作的逻辑。
 
+## 源码结构 / Source layout
+
+源码与构建文件的职责：
+
+| 路径 | 用途 |
+| --- | --- |
+| `.agents/plugins/marketplace.json` | 插件市场目录 |
+| `plugins/git-workbench/.codex-plugin/plugin.json` | 插件身份、界面信息和组件入口 |
+| `plugins/git-workbench/.mcp.json` | 本地 MCP 服务启动配置 |
+| `plugins/git-workbench/git.mjs` | Git 查询、写操作和参数校验 |
+| `plugins/git-workbench/panel/service.mjs` | MCP 工具和 UI 资源服务源码 |
+| `plugins/git-workbench/panel/widget.mjs` | MCP Apps 宿主桥接源码 |
+| `plugins/git-workbench/ui/` | 原生 HTML、CSS、JavaScript 面板 |
+| `plugins/git-workbench/skills/` | 打开工作台的技能入口 |
+| `scripts/`、`tests/` | 构建、检查和临时仓库回归测试 |
+
+`panel/server.cjs` 和 `panel/widget.js` 是已提交的构建产物，请修改相应源码后重新生成。测试使用临时 Git 仓库，CI 覆盖 Windows / Linux 与 Node.js 22 / 24。
+
 ## 版本与发布
 
 插件清单、`package.json`、MCP 服务和 UI bridge 的版本应一致。发布前更新 `CHANGELOG.md` 并重建产物。构建脚本负责收集实际打包依赖的许可证，请同时提交相应声明文件。
