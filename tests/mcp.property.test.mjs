@@ -94,15 +94,39 @@ test('generated session operation sequences preserve stream ownership and invali
 });
 
 test('generated competing choose and write requests have one session owner', {timeout: 45000}, async t => {
-  const {client, fixture} = await setup(t);
+  const {client, fixture} = await setup(t, {copy: true, fakeGit: delayedRepository});
   await fc.assert(fc.asyncProperty(fc.boolean(), fc.integer({min: 0, max: 1}), async (writeFirst, initial) => {
+    for (const root of fixture.repos) for (const operation of ['repository', 'write']) {
+      for (const name of ['hold-' + operation, operation + '-waiting', 'release-' + operation]) await rm(path.join(root, name), {force: true});
+    }
     const opened = ok(await client.call('open_workbench', {path: fixture.repos[initial]}));
     const select = () => call(client, {session: opened.session, route: 'choose', index: 1 - initial});
     const write = () => client.call('write_workbench', {session: opened.session, action: 'stage', params: {paths: ['changes.txt']}});
-    const results = await Promise.all(writeFirst ? [write(), select()] : [select(), write()]);
-    assert.equal(results.filter(result => !result.isError).length, 1, 'A choose/write race must admit exactly one operation');
+    const operation = writeFirst ? 'write' : 'repository';
+    const heldRoot = fixture.repos[writeFirst ? initial : 1 - initial];
+    await writeFile(path.join(heldRoot, 'hold-' + operation), '');
+    const pending = (writeFirst ? write : select)();
+    pending.catch(() => {});
+    const competitor = writeFirst ? select : write;
+    let first;
+    try {
+      // Two writes to stdio do not establish handler order or overlap. This
+      // marker proves the first handler owns busy and is suspended in its await.
+      await waitFor(path.join(heldRoot, operation + '-waiting'));
+      const rejected = await competitor();
+      assert.equal(rejected.isError, true, 'A request overlapping the held owner must be rejected');
+      assert.match(JSON.stringify(rejected.content), /上一个操作还在执行/);
+    } finally {
+      await writeFile(path.join(heldRoot, 'release-' + operation), '');
+      first = await pending;
+    }
+    ok(first);
     const project = ok(await call(client, {session: opened.session, route: 'project'}));
-    assert.equal(await realpath(project.root), fixture.repos[writeFirst ? initial : 1 - initial]);
+    assert.equal(await realpath(project.root), heldRoot);
+    // Once the owner finishes, a sequential retry is legitimate and must work.
+    ok(await competitor());
+    const afterRetry = ok(await call(client, {session: opened.session, route: 'project'}));
+    assert.equal(await realpath(afterRetry.root), fixture.repos[1 - initial]);
   }), {...options, numRuns: 12});
 });
 
@@ -207,7 +231,7 @@ test('generated multibyte Git diffs survive every actual stdio chunk boundary', 
 
 // Controlled repository double delays the real service's await boundaries.
 // Other properties and mcp.test use real Git repositories; this double makes
-// otherwise timing-dependent pipe-buffer and refs races reproducible on CI.
+// otherwise timing-dependent owner, pipe-buffer and refs races reproducible on CI.
 const delayedRepository = String.raw`
 import {access,writeFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -217,6 +241,10 @@ const exists=async file=>access(file).then(()=>true,()=>false);
 const wait=async file=>{while(!await exists(file)) await new Promise(resolve=>setTimeout(resolve,5));};
 export async function repository(root){
   const marker=name=>path.join(root,name);
+  const hold=async operation=>{
+    if(await exists(marker('hold-'+operation))){await writeFile(marker(operation+'-waiting'),'');await wait(marker('release-'+operation));}
+  };
+  await hold('repository');
   const identity=root.includes('工作')?'a':'b';
   const refs=async()=>{
     if(await exists(marker('hold-refs'))){await writeFile(marker('refs-waiting'),'');await wait(marker('release-refs'));}
@@ -238,7 +266,7 @@ export async function repository(root){
       child.stdout.on('end',()=>child.emit('close',0));
       return child;
     },
-    async write(){return {code:0,stdout:'',stderr:''};}
+    async write(){await hold('write');return {code:0,stdout:'',stderr:''};}
   };
 }
 `;
