@@ -2,6 +2,14 @@
 
 本文件记录面向用户的变化。版本采用语义化版本号。
 
+## [1.3.0] - 2026-12-09
+
+### Changed
+
+- 项目仓库、插件市场和开发包统一使用 `codex-git-workbench`。
+- 展示名称为 `Git Workbench for Codex` / `Git 工作台`，插件标识为 `git-workbench`。
+- 更新中英文安装、使用、贡献与安全文档，以及项目和版本链接。
+
 ## [1.2.1] - 2026-12-09
 
 ### Changed
@@ -56,5 +64,6 @@
 
 公开整理前的本地版本，已具备提交、工作区、分支、Stash 与统计面板。
 
-[1.2.1]: https://github.com/csdjk/git-workbench-marketplace/releases/tag/v1.2.1
-[1.1.2]: https://github.com/csdjk/git-workbench-marketplace/releases/tag/v1.1.2
+[1.3.0]: https://github.com/csdjk/codex-git-workbench/releases/tag/v1.3.0
+[1.2.1]: https://github.com/csdjk/codex-git-workbench/releases/tag/v1.2.1
+[1.1.2]: https://github.com/csdjk/codex-git-workbench/releases/tag/v1.1.2

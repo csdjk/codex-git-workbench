@@ -1,17 +1,17 @@
 {
-  "name": "git-workbench-marketplace",
-  "version": "1.2.1",
+  "name": "codex-git-workbench",
+  "version": "1.3.0",
   "private": true,
   "description": "A Codex plugin for browsing Git history, diffs, branches, working changes, stashes, and repository activity.",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/csdjk/git-workbench-marketplace.git"
+    "url": "git+https://github.com/csdjk/codex-git-workbench.git"
   },
-  "homepage": "https://github.com/csdjk/git-workbench-marketplace#readme",
+  "homepage": "https://github.com/csdjk/codex-git-workbench#readme",
   "bugs": {
-    "url": "https://github.com/csdjk/git-workbench-marketplace/issues"
+    "url": "https://github.com/csdjk/codex-git-workbench/issues"
   },
   "engines": {
     "node": ">=22"

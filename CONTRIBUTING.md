@@ -1,6 +1,6 @@
 # Contributing / 参与贡献
 
-感谢帮助改进 Git Workbench。欢迎提交可复现的问题、小范围修复和界面改进。
+感谢帮助改进 Git Workbench for Codex。欢迎提交可复现的问题、小范围修复和界面改进。
 
 ## 开发环境
 
@@ -9,8 +9,8 @@
 - 验证完整插件体验时，需要支持插件和 MCP Apps UI 的 Codex 桌面宿主。
 
 ```bash
-git clone https://github.com/csdjk/git-workbench-marketplace.git
-cd git-workbench-marketplace
+git clone https://github.com/csdjk/codex-git-workbench.git
+cd codex-git-workbench
 npm ci
 npm run build
 npm run check

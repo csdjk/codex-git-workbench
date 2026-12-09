@@ -20,8 +20,8 @@
 需要支持 `codex plugin` 和插件面板的 **Codex 桌面客户端**，以及已加入 PATH 的 **Node.js 22+、Git 2.45+**。
 
 ```bash
-codex plugin marketplace add csdjk/git-workbench-marketplace --ref main
-codex plugin add git-workbench@git-workbench-marketplace
+codex plugin marketplace add csdjk/codex-git-workbench --ref main
+codex plugin add git-workbench@codex-git-workbench
 ```
 
 无需运行 `npm install`。安装遇到问题可查看[使用说明](docs/usage.md)。

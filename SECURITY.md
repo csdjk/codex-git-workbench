@@ -8,13 +8,13 @@ Security fixes are maintained on the latest release and `main`.
 
 Use GitHub's **Security → Report a vulnerability** for this repository:
 
-https://github.com/csdjk/git-workbench-marketplace/security/advisories/new
+https://github.com/csdjk/codex-git-workbench/security/advisories/new
 
 Include the affected version, a minimal reproduction in a disposable repository, and the impact. Do not post access tokens, private source code, personal paths, or exploit details in a public issue.
 
 ## Local access and Git operations
 
-Git Workbench runs a local Node.js MCP server over stdio. It invokes the installed Git executable and uses the user's existing Git configuration, hooks, credential helpers, and remotes. Fetch, pull, and push can access the network.
+Git Workbench for Codex runs a local Node.js MCP server over stdio. It invokes the installed Git executable and uses the user's existing Git configuration, hooks, credential helpers, and remotes. Fetch, pull, and push can access the network.
 
 The panel exposes write operations after user interaction and confirmation. Destructive actions can remove local changes or alter history. Cancelling or timing out a Git process is not a rollback; refresh the worktree and inspect its state.
 

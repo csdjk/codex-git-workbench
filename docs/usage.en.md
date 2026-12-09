@@ -24,9 +24,9 @@ git --version
 Add the marketplace and install the plugin:
 
 ```bash
-codex plugin marketplace add csdjk/git-workbench-marketplace --ref main
-codex plugin add git-workbench@git-workbench-marketplace
-codex plugin list --marketplace git-workbench-marketplace --json
+codex plugin marketplace add csdjk/codex-git-workbench --ref main
+codex plugin add git-workbench@codex-git-workbench
+codex plugin list --marketplace codex-git-workbench --json
 ```
 
 Start a new Codex conversation in your Git project. Restart the desktop app if its plugin list has not refreshed, then ask:
@@ -42,10 +42,10 @@ If `codex` is not on PATH, use the CLI executable provided by your installation 
 ### Install from a local checkout
 
 ```bash
-git clone https://github.com/csdjk/git-workbench-marketplace.git
-cd git-workbench-marketplace
+git clone https://github.com/csdjk/codex-git-workbench.git
+cd codex-git-workbench
 codex plugin marketplace add .
-codex plugin add git-workbench@git-workbench-marketplace
+codex plugin add git-workbench@codex-git-workbench
 ```
 
 Use the repository root containing `.agents/plugins/marketplace.json`. Choose either the GitHub source or the local source; both use the same marketplace name.
@@ -55,8 +55,8 @@ Use the repository root containing `.agents/plugins/marketplace.json`. Choose ei
 Refresh a GitHub-backed marketplace and reinstall:
 
 ```bash
-codex plugin marketplace upgrade git-workbench-marketplace
-codex plugin add git-workbench@git-workbench-marketplace
+codex plugin marketplace upgrade codex-git-workbench
+codex plugin add git-workbench@codex-git-workbench
 ```
 
 Start a new conversation afterward. Codex runs cached plugin copies, so editing a checkout does not update an already loaded service. Reinstall after editing a local source as well.
@@ -64,13 +64,13 @@ Start a new conversation afterward. Codex runs cached plugin copies, so editing 
 Remove the plugin:
 
 ```bash
-codex plugin remove git-workbench@git-workbench-marketplace
+codex plugin remove git-workbench@codex-git-workbench
 ```
 
 Optionally remove the marketplace source:
 
 ```bash
-codex plugin marketplace remove git-workbench-marketplace
+codex plugin marketplace remove codex-git-workbench
 ```
 
 These commands manage the plugin; they do not delete your Git projects.

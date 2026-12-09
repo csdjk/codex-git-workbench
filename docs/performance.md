@@ -59,7 +59,7 @@ Windows x64、Node.js 24.14.0、Git 2.53.0.windows.1；同一个一次性仓库�
 | 差异流读取中位数 | 35.677 ms | 36.518 ms |
 | 内联面板 HTML | 556,887 B | 451,120 B |
 
-资源重复读取的四组中位数均改善，汇总约 **1.66×**。流式传输基本持平。此前同盘复核记录过 137.490 ms 的长尾尖峰，[该轮全部数据保存在前一提交](https://github.com/csdjk/git-workbench-marketplace/blob/4d791f065a34aad92a21d4d4e1f97dd12c04f061/benchmarks/mcp.json)。最终代码这轮没有再出现同样尖峰，不能据此宣称长尾已消除。
+资源重复读取的四组中位数均改善，汇总约 **1.66×**。流式传输基本持平。此前同盘复核记录过 137.490 ms 的长尾尖峰，[该轮全部数据保存在前一提交](https://github.com/csdjk/codex-git-workbench/blob/4d791f065a34aad92a21d4d4e1f97dd12c04f061/benchmarks/mcp.json)。最终代码这轮没有再出现同样尖峰，不能据此宣称长尾已消除。
 
 初次测量出现资源中位数 8.886 → 25.619 ms 的回退，当时两版使用不同目录并固定先测基线。该[原始结果](../benchmarks/mcp-first-pass.json)完整保留；复核没有重现同样的中位数回退，具体成因仍未知，不能认定磁盘差异就是根因。
 

@@ -20,8 +20,8 @@ Browse Git history, review changes, and manage branches and commits inside Codex
 Requires a **Codex desktop client** with `codex plugin` and plugin panel support, plus **Node.js 22+** and **Git 2.45+** on PATH.
 
 ```bash
-codex plugin marketplace add csdjk/git-workbench-marketplace --ref main
-codex plugin add git-workbench@git-workbench-marketplace
+codex plugin marketplace add csdjk/codex-git-workbench --ref main
+codex plugin add git-workbench@codex-git-workbench
 ```
 
 No `npm install` required. For setup help, see the [usage guide](docs/usage.en.md).

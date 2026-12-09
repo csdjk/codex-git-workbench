@@ -24,9 +24,9 @@ git --version
 然后添加来源并安装：
 
 ```bash
-codex plugin marketplace add csdjk/git-workbench-marketplace --ref main
-codex plugin add git-workbench@git-workbench-marketplace
-codex plugin list --marketplace git-workbench-marketplace --json
+codex plugin marketplace add csdjk/codex-git-workbench --ref main
+codex plugin add git-workbench@codex-git-workbench
+codex plugin list --marketplace codex-git-workbench --json
 ```
 
 安装后，在 Codex 中开启一个新会话；如果当前窗口没有刷新插件列表，重启桌面应用。在目标 Git 项目中输入：
@@ -44,10 +44,10 @@ codex plugin list --marketplace git-workbench-marketplace --json
 适合已下载 ZIP 或需要本地开发的用户：
 
 ```bash
-git clone https://github.com/csdjk/git-workbench-marketplace.git
-cd git-workbench-marketplace
+git clone https://github.com/csdjk/codex-git-workbench.git
+cd codex-git-workbench
 codex plugin marketplace add .
-codex plugin add git-workbench@git-workbench-marketplace
+codex plugin add git-workbench@codex-git-workbench
 ```
 
 来源目录必须是包含 `.agents/plugins/marketplace.json` 的仓库根目录。请在 GitHub 来源与本地来源中选择一种；两者的 marketplace 名称相同。
@@ -57,8 +57,8 @@ codex plugin add git-workbench@git-workbench-marketplace
 更新 GitHub 来源：
 
 ```bash
-codex plugin marketplace upgrade git-workbench-marketplace
-codex plugin add git-workbench@git-workbench-marketplace
+codex plugin marketplace upgrade codex-git-workbench
+codex plugin add git-workbench@codex-git-workbench
 ```
 
 更新后开启新会话。Codex 从缓存副本加载插件；修改源码目录不会自动修改已经加载的服务。本地来源在修改后也需要重新安装。
@@ -66,13 +66,13 @@ codex plugin add git-workbench@git-workbench-marketplace
 卸载插件：
 
 ```bash
-codex plugin remove git-workbench@git-workbench-marketplace
+codex plugin remove git-workbench@codex-git-workbench
 ```
 
 不再使用这个来源时，可继续移除 marketplace：
 
 ```bash
-codex plugin marketplace remove git-workbench-marketplace
+codex plugin marketplace remove codex-git-workbench
 ```
 
 这些命令管理插件安装，不删除你的 Git 项目。

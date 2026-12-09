@@ -1,7 +1,7 @@
 {
-  "name": "git-workbench-marketplace",
+  "name": "codex-git-workbench",
   "interface": {
-    "displayName": "Git Workbench"
+    "displayName": "Git Workbench for Codex"
   },
   "plugins": [
     {
