@@ -1,0 +1,35 @@
+# Development dependencies and reports
+node_modules/
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+*.log
+npm-debug.log*
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.codex/
+.agentdock/
+auth.json
+*.local.json
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+
+# Scratch output
+.tmp/
+tmp/
+*.tmp

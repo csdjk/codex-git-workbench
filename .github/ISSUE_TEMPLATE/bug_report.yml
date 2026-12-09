@@ -1,0 +1,30 @@
+name: Bug report / 问题反馈
+description: Report a reproducible problem with installation or the Git panel.
+title: "[Bug] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened? / 问题描述
+      description: Describe the actual and expected behavior. Remove private paths and credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction / 复现步骤
+      description: Prefer a minimal disposable Git repository.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment / 环境
+      description: OS, Codex host and version, plugin version, node --version, and git --version.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs or screenshots / 日志或截图
+      description: Redact tokens, personal information, and private code before uploading.

@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "git_workbench": {
+      "command": "node",
+      "cwd": ".",
+      "args": [
+        "./panel/server.cjs"
+      ],
+      "env_vars": [
+        "CODEX_HOME",
+        "USERPROFILE",
+        "LOCALAPPDATA",
+        "PATH"
+      ],
+      "startup_timeout_sec": 15
+    }
+  }
+}

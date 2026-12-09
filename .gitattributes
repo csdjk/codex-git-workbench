@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.cjs linguist-generated=true
+plugins/git-workbench/panel/widget.js linguist-generated=true

@@ -1,0 +1,32 @@
+{
+  "name": "git-workbench-marketplace",
+  "version": "1.1.2",
+  "private": true,
+  "description": "A Codex plugin for browsing Git history, diffs, branches, working changes, stashes, and repository activity.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/csdjk/git-workbench-marketplace.git"
+  },
+  "homepage": "https://github.com/csdjk/git-workbench-marketplace#readme",
+  "bugs": {
+    "url": "https://github.com/csdjk/git-workbench-marketplace/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:check": "node scripts/build.mjs --check",
+    "check": "node scripts/check.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "validate": "npm run check && npm run build:check && npm test"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "1.7.5",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "esbuild": "0.28.2",
+    "zod": "4.6.7"
+  }
+}

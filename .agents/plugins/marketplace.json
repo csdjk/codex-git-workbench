@@ -1,0 +1,20 @@
+{
+  "name": "git-workbench-marketplace",
+  "interface": {
+    "displayName": "Git Workbench"
+  },
+  "plugins": [
+    {
+      "name": "git-workbench",
+      "source": {
+        "source": "local",
+        "path": "./plugins/git-workbench"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
