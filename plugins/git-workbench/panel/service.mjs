@@ -72,8 +72,8 @@ async function main() {
   });
   mcp.registerTool('open_workbench',{title:'打开 Git 工作台',description:'打开当前项目的 Git 工作台。path 传入当前对话的工作目录（绝对路径），不确定时省略。',inputSchema:{path:z.string().optional()},annotations,
     _meta:{ui:{resourceUri:uri,visibility:['model','app']},'openai/outputTemplate':uri,'openai/ui':{entrypoints:[{type:'thread'}]}}},
-    async args=>{
-      const cwd=await workspaceDirectory(mcp.server,args.path);
+    async (args,request)=>{
+      const cwd=await workspaceDirectory(mcp.server,args.path,request._meta);
       const repo=cwd?await repository(cwd).catch(()=>null):null;
       const session=randomUUID();
       const view={repo,choices:await projectChoices(),streams:new Map(),last:Date.now(),busy:false,generation:0};

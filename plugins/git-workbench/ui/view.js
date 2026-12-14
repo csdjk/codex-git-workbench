@@ -94,6 +94,7 @@ const state = {
   renderedKey: '', renderedPanel: ''
 };
 let choices = [], projectRoot = '';
+let checkingWorkspace = false, writesInFlight = 0;
 const projectMessage = node('p', 'projectMessage', '');
 projectMessage.setAttribute('role', 'status');
 
@@ -451,8 +452,9 @@ function workspaceHTML() {
     `<button class="btn" data-act="git" data-idx="push">推送</button></span></div></div>`;
   const conflicts = s.conflicts || [];
   const total = s.staged.length + s.unstaged.length + s.untracked.length + conflicts.length;
-  if (!total) return head + `<div class="scroll"><p class="empty" role="status">工作区干净</p></div>`;
-  const blocked = conflicts.length ? ' disabled' : '';
+  const clean = '<p class="empty" role="status">工作区干净</p>';
+  if (!total && !state.commitMessage && document.activeElement?.id !== 'commitMessage') return head + `<div class="scroll">${clean}</div>`;
+  const blocked = !total || conflicts.length ? ' disabled' : '';
   const conflict = conflicts.length
     ? `<div class="conflict" role="status"><strong>有 ${conflicts.length} 个文件存在冲突</strong>` +
       `<p>${conflicts.map(item => esc(item.path)).join('、')}</p>` +
@@ -461,7 +463,7 @@ function workspaceHTML() {
     `<div class="commit-box"><label class="field"><span>提交说明</span>` +
     `<textarea id="commitMessage">${esc(state.commitMessage)}</textarea></label>` +
     `<div class="actions"><button class="btn primary" data-act="ws-commit"${blocked}>提交</button>` +
-    `<button class="btn" data-act="ws-stage-all"${blocked}>全部暂存</button></div></div>` +
+    `<button class="btn" data-act="ws-stage-all"${blocked}>全部暂存</button></div></div>` + (total ? '' : clean) +
     workspaceGroupHTML('已暂存', s.staged, 'staged') +
     workspaceGroupHTML('未暂存', s.unstaged, 'unstaged') +
     workspaceGroupHTML('未跟踪', s.untracked, 'untracked') +
@@ -685,9 +687,62 @@ const loadStatus = () => loadSection('workspace', 'status', null);
 const loadStashes = () => loadSection('stash', 'stashes', []);
 const loadStats = () => loadSection('stats', 'stats', null, {ref: ''});
 
+function workspaceVisible() {
+  return projectRoot && !document.hidden && state.tab === 'workspace' && state.view === 'root'
+    && !state.choosing && !writesInFlight && !dialogCfg && $('projects').hidden;
+}
+
+function paintWorkspaceUpdate() {
+  // Keep the live textarea in the document, including an active IME composition.
+  const editor = document.activeElement;
+  if (editor?.id !== 'commitMessage') { renderPanel(false); return; }
+  const panel = $('panel-workspace');
+  const scroll = $('.scroll', panel);
+  const top = scroll.scrollTop;
+  const next = document.createElement('template');
+  next.innerHTML = workspaceHTML();
+  const box = editor.closest('.commit-box');
+  const fresh = $('.commit-box', next.content);
+  if (!fresh) { renderPanel(false); return; }
+  $('.subhead', panel).replaceWith($('.subhead', next.content));
+  for (const child of [...scroll.children]) if (child !== box) child.remove();
+  box.querySelector('.actions').replaceWith(fresh.querySelector('.actions'));
+  const conflict = $('.conflict', next.content);
+  if (conflict) box.before(conflict);
+  fresh.remove();
+  scroll.append(...$('.scroll', next.content).children);
+  scroll.scrollTop = top;
+}
+
+async function checkWorkspace() {
+  if (checkingWorkspace || !workspaceVisible() || !state.statusLoaded) return;
+  checkingWorkspace = true;
+  const ticket = requestId.status;
+  const current = () => ticket === requestId.status && workspaceVisible();
+  try {
+    const next = await read('status');
+    if (!current() || JSON.stringify(next) === JSON.stringify(state.status)) return;
+    if (JSON.stringify(next.branch) !== JSON.stringify(state.status?.branch)) {
+      const project = await read('refresh');
+      if (!current()) return;
+      applyProject(project);
+      state.commitsLoaded = false;
+      state.statsLoaded = false;
+      state.expanded = {};
+    }
+    state.status = next;
+    state.statusMessage = '';
+    paintWorkspaceUpdate();
+  } catch { /* Keep the last displayed status and retry on the next visible check. */ }
+  finally { checkingWorkspace = false; }
+}
+
 function ensureTabData(id) {
   if (id === 'commits' && !state.commitsLoaded) loadCommits(true);
-  if (id === 'workspace' && !state.statusLoaded) loadStatus();
+  if (id === 'workspace') {
+    if (!state.statusLoaded) loadStatus();
+    else checkWorkspace();
+  }
   if (id === 'stash' && !state.stashesLoaded) loadStashes();
   if (id === 'stats' && !state.statsLoaded) loadStats();
 }
@@ -1082,6 +1137,12 @@ function failureDetail(result) {
 }
 
 async function run(cfg) {
+  ++requestId.status;
+  ++writesInFlight;
+  try { await runSteps(cfg); } finally { --writesInFlight; }
+}
+
+async function runSteps(cfg) {
   const project = requestId.project;
   const controller = new AbortController();
   const action = cfg.steps[0][0];
@@ -1464,6 +1525,7 @@ async function choose(index) {
   // Choosing changes the service session; only one owner may submit at a time.
   if (state.choosing) return;
   state.choosing = true;
+  ++requestId.status;
   projectMessage.textContent = '正在打开项目…';
   renderProjects();
   try {
@@ -1499,4 +1561,7 @@ try {
   state.listMessage = error.message;
   renderPanel(true, true);
 }
+window.addEventListener('focus', checkWorkspace);
+document.addEventListener('visibilitychange', checkWorkspace);
+setInterval(checkWorkspace, 5000);
 if (!window.gitWorkbenchApi) setInterval(() => fetch('alive').catch(() => {}), 300000);

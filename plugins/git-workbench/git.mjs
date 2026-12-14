@@ -443,7 +443,7 @@ export async function repository(directory) {
   }
 
   async function status() {
-    const raw = await read(root, ['status', '--porcelain=v2', '-z', '--branch', '--untracked-files=all']);
+    const raw = await read(root, ['--no-optional-locks', 'status', '--porcelain=v2', '-z', '--branch', '--untracked-files=all']);
     const parts = raw.split('\0');
     const result = {
       branch: {head: '', upstream: '', ahead: 0, behind: 0, detached: false},
@@ -457,6 +457,7 @@ export async function repository(directory) {
         const [key, ...rest] = entry.slice(2).split(' ');
         const value = rest.join(' ');
         if (key === 'branch.head') { result.branch.head = value; result.branch.detached = value === '(detached)'; }
+        else if (key === 'branch.oid') result.branch.oid = value;
         else if (key === 'branch.upstream') result.branch.upstream = value;
         else if (key === 'branch.ab') {
           const match = value.match(/^([+-]\d+) ([+-]\d+)$/);
